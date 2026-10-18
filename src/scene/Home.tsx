@@ -172,12 +172,13 @@ export function HomePlanet() {
 
   useFrame((s, dt) => {
     const d = Math.abs(state.current - HOME);
-    root.current.visible = d < 2.3;
+    root.current.visible = d < (HOME === 3 ? 0.85 : 2.3);
     if (d >= 2.3) return;
     const t = s.clock.elapsedTime;
     uniforms.uTime.value = t;
     mesh.current.rotation.y += dt * 0.05;
-    root.current.scale.setScalar(Math.max(appearFor(d), 0.0001));
+    const researchAppear = clamp((0.85 - d) / 0.65, 0, 1);
+    root.current.scale.setScalar(Math.max(HOME === 3 ? researchAppear * researchAppear * (3 - 2 * researchAppear) : appearFor(d), 0.0001));
     root.current.position.y = y + Math.sin(t * 0.5) * 0.1;
     pivot.current.rotation.z = -t * 0.45;
     sats.current.forEach((m, i) => {

@@ -213,3 +213,15 @@ body {
     opacity: 0;
   }
 }
+
+/* Shared system selector remains accessible without covering the phone header. */
+.system-switch { position: fixed; z-index: 35; top: 26px; left: 50%; transform: translateX(-50%); display: flex; padding: 4px; border: 1px solid #fff3; border-radius: 999px; background: #1c1636df; backdrop-filter: blur(16px); }
+.system-switch button { min-height: 36px; padding: 0 17px; border-radius: 999px; font-size: 12px; color: #fff7e0aa; transition: background .25s, color .25s; }
+.system-switch button[aria-pressed="true"] { background: #cdb8ff; color: #1c1636; }
+.system-switch button span { margin-left: 8px; font-family: monospace; font-size: 9px; opacity: .65; }
+.system-switch button:focus-visible { outline: 2px solid #b6f0d2; outline-offset: 3px; }
+.system-transit { position: fixed; inset: 0; z-index: 34; background: #1c1636; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.system-transit.is-travelling { opacity: 1; pointer-events: auto; }
+.system-transit span { font: 10px monospace; text-transform: uppercase; letter-spacing: .25em; color: #b6f0d2; }
+@media (max-width: 767px) { .system-switch { top: 72px; } .system-switch button { min-height: 38px; padding: 0 18px; } }
+@media (prefers-reduced-motion: reduce) { .system-transit, .system-switch button { transition: none; } }

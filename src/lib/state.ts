@@ -1,9 +1,14 @@
 // Mutable, non-reactive global state read every frame by the scene and overlay.
 export const STOP_VH = 1.25; // how many viewport heights of scroll per stop
 export const HERO = 0;
-export const HOME = 9;
-export const CONTACT = 10;
-export const STOP_COUNT = 11;
+export let HOME = 9;
+export let CONTACT = 10;
+export let STOP_COUNT = 11;
+export function setStopCount(projectCount: number) {
+  HOME = projectCount + 1;
+  CONTACT = projectCount + 2;
+  STOP_COUNT = projectCount + 3;
+}
 
 export type Flight = { from: number; to: number; t0: number; dur: number };
 

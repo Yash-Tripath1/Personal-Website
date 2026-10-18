@@ -10,7 +10,7 @@ import { NameParticles } from "./NameParticles";
 import { Planet } from "./Planet";
 import { Nebula, Stars } from "./Space";
 
-export default function Scene({ mobile }: { mobile: boolean }) {
+export default function Scene({ mobile, system }: { mobile: boolean; system: string }) {
   return (
     <Canvas
       flat
@@ -28,12 +28,14 @@ export default function Scene({ mobile }: { mobile: boolean }) {
       <CameraRig />
       <NameParticles mobile={mobile} />
 
+      <group key={system}>
       {PROJECTS.map((p, i) => (
         <Planet key={p.id} index={i + 1} project={p} />
       ))}
       <HomePlanet />
       <ContactAstronaut />
       <Meteors />
+      </group>
 
       <EffectComposer multisampling={mobile ? 0 : 4}>
         <Bloom intensity={mobile ? 0.6 : 0.8} luminanceThreshold={0.82} luminanceSmoothing={0.25} mipmapBlur />

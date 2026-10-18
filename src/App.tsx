@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { PROJECTS, selectSystem, type SystemId } from "./data/projects";
+import { setStopCount } from "./lib/state";
 import Scene from "./scene/Scene";
 import { Overlay } from "./ui/Overlay";
 import { Hud } from "./ui/Hud";
@@ -16,6 +18,22 @@ const FLIGHT_BREAK_KEYS = ["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "H
 
 export default function App() {
   const mobile = useMemo(() => isMobileViewport() || window.matchMedia("(pointer: coarse)").matches, []);
+  const [system, setSystem] = useState<SystemId>("projects");
+  const [travelling, setTravelling] = useState(false);
+  const changeSystem = (next: SystemId) => {
+    if (next === system || travelling) return;
+    setTravelling(true);
+    window.setTimeout(() => {
+      state.flight = null;
+      selectSystem(next);
+      setStopCount(PROJECTS.length);
+      state.current = state.target = 0;
+      window.scrollTo(0, 0);
+      setActive(0);
+      setSystem(next);
+    }, 350);
+    window.setTimeout(() => setTravelling(false), 850);
+  };
   const [showPre, setShowPre] = useState(true);
   const [leaving, setLeaving] = useState(false);
   const [entered, setEntered] = useState(false);
@@ -183,10 +201,14 @@ export default function App() {
   return (
     <>
       <div className="fixed inset-0 z-0">
-        <Scene mobile={mobile} />
+        <Scene mobile={mobile} system={system} />
       </div>
 
-      <Overlay onMusic={musicCommand} />
+      <Overlay key={`overlay-${system}`} onMusic={musicCommand} />
+      {entered && <nav className="system-switch" aria-label="Solar system">
+        {(["projects", "research"] as const).map((id) => <button key={id} type="button" aria-pressed={system === id} disabled={travelling} onClick={() => changeSystem(id)}>{id === "projects" ? "Projects" : "Research"}<span>{id === "projects" ? "08" : "02"}</span></button>)}
+      </nav>}
+      <div className={`system-transit ${travelling ? "is-travelling" : ""}`} aria-hidden="true"><span>Travelling between systems</span></div>
       <Hud
         visible={entered}
         active={active}
@@ -196,7 +218,7 @@ export default function App() {
         onSelectTrack={selectTrack}
         onLogo={restart}
       />
-      <NavArrows visible={entered && mobile} />
+      <NavArrows key={`arrows-${system}`} visible={entered && mobile} />
       <Toasts />
       <Flash />
       <Cursor />

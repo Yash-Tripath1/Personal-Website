@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { STOP_COUNT, scrollToStop, state } from "../lib/state";
 import { sfx } from "../lib/audio";
-import { STOP_LABELS } from "./Hud";
+import { PROJECTS } from "../data/projects";
 
 // Prev / next planet buttons for touch users — the nav dots are hidden on phones,
 // so these two thumbs give the same one-tap travel between stops.
 export function NavArrows({ visible }: { visible: boolean }) {
+  const STOP_LABELS = ["Hello", ...PROJECTS.map((p) => p.name), "About", "Contact"];
   const [stop, setStop] = useState(0);
 
   useEffect(() => {

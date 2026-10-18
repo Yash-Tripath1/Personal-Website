@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LINKS, PROJECTS } from "../data/projects";
+import { LINKS, PROJECTS, BUILD_PROJECTS, RESEARCH } from "../data/projects";
 import { emit } from "../lib/bus";
 import { CONTACT, HOME, scrollToStop } from "../lib/state";
 
@@ -28,7 +28,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
       case "help":
         return out(
           "about · whoami · projects · skills · interests · education",
-          "contact · email · github · linkedin · glymph",
+          "contact · email · github · linkedin · glymph · orcid · research",
           "fly <planet> · music [name] · astro · dino · meteor · clear",
         );
       case "about":
@@ -39,15 +39,19 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         );
       case "whoami":
         return out("Anadi Tripathi, developer and cofounder of Glymph Studio.");
+      case "orcid":
+        return [{ kind: "out", text: "ORCID 0009-0002-9827-698X ↗", href: LINKS.orcid }];
+      case "research":
+        return RESEARCH.map((p) => ({ kind: "out" as const, text: `${p.name}: ${p.desc}`, href: p.repo }));
       case "projects":
       case "ls":
         return [
-          ...PROJECTS.map((p, i) => ({
+          ...BUILD_PROJECTS.map((p, i) => ({
             kind: "out" as const,
             text: `${String(i + 1).padStart(2, "0")}  ${p.name.padEnd(16)} ${p.live ? "live ↗" : "github ↗"}`,
             href: p.live ?? p.repo,
           })),
-          ...out("Click a line to open it, or try: fly klar"),
+          ...out("Click a line to open it. Use the Projects / Research switch to change systems."),
         ];
       case "skills":
         return out(
@@ -60,8 +64,8 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         return out("🛡 cybersecurity   🦖 dinosaurs   🎵 music    AI and ML   🛠 building products");
       case "education":
         return out(
-          "IIT Madras · BS Data Science and Applications)",
-          "University of Lucknow · BCA",
+          "IIT Madras · BS Data Science and Applications (online, ongoing)",
+          "University of Lucknow · BCA (from Aug 2026)",
         );
       case "contact":
         return [
@@ -101,7 +105,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         }
         const q = arg.replace(/\s+/g, "");
         const i = PROJECTS.findIndex((p) => p.id.includes(q) || p.name.toLowerCase().replace(/\s+/g, "").includes(q));
-        if (i < 0) return out(`No planet called "${arg}". Try projects.`);
+        if (i < 0) return out(`No planet called "${arg}". Try the current system’s planet names.`);
         scrollToStop(i + 1);
         return out(`Flying to ${PROJECTS[i].name} 🚀`);
       }

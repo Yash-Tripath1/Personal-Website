@@ -7,6 +7,8 @@ import { state } from "../lib/state";
 import { emit, setCursorLabel, toast } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { atmoFragment, atmoVertex, planetFragment, planetVertex } from "./shaders";
+import { researchFragment } from "./researchShaders";
+import { MatchingExtras, BendLabExtras } from "./ResearchExtras";
 import { auraFromWord, lettersTexture } from "./textures";
 import {
   ForgeExtras,
@@ -29,6 +31,8 @@ const CLICK_COOLDOWN_MS = 3000;
 const rand = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 const MESSAGES: Record<string, string[]> = {
+  matching: ["Clarification matters. Explore the study on GitHub."],
+  bendlab: ["Similar behaviour does not uniquely identify parameters."],
   surfgambit: ["parse, layout, paint ✓", "re-rendering the world…", "<html> loading…"],
   vynt: ["say cheese 📸", "click! ✨", "y2k forever 💿"],
   memoir: ["did u eat?? 🍜", "lol remember that trip 😭", "ok but sending this to the scrapbook 📎", "goodnight 🌙"],
@@ -48,6 +52,8 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export function Planet({ index, project }: { index: number; project: Project }) {
   const [x, y, z] = stopPos(index);
   const clock = useThree((s) => s.clock);
+  const viewportWidth = useThree((s) => s.size.width);
+  const research = project.id === "matching" || project.id === "bendlab";
   const root = useRef<THREE.Group>(null!);
   const mesh = useRef<THREE.Mesh>(null!);
   const hover = useRef(0);
@@ -93,14 +99,14 @@ export function Planet({ index, project }: { index: number; project: Project }) 
     const t = s.clock.elapsedTime;
     // planets grow into view as the camera approaches, so nothing pops in;
     // neighbours stay small so the current planet owns the frame
-    const k = clamp((1.45 - d) / 1.0, 0, 1);
+    const k = clamp(research ? (0.85 - d) / 0.65 : (1.45 - d) / 1.0, 0, 1);
     const appear = k * k * (3 - 2 * k);
     hover.current += ((hovering.current ? 1 : 0) - hover.current) * Math.min(1, dt * 6);
     pulse.current = Math.max(0, pulse.current - dt * 0.8);
     mesh.current.rotation.y += dt * project.rotSpeed * (1 + hover.current * 1.6);
     const sc = (1 + hover.current * 0.04 + Math.sin(pulse.current * Math.PI) * 0.05) * Math.max(appear, 0.0001);
-    root.current.scale.setScalar(sc);
-    root.current.position.y = y + Math.sin(t * 0.5 + index) * 0.12;
+    root.current.scale.setScalar(sc * (research && viewportWidth < 768 ? 0.7 : 1));
+    root.current.position.y = y + Math.sin(t * 0.5 + index) * 0.12 + (research && viewportWidth < 768 ? 0.7 : 0);
 
     const u = uniforms;
     u.uTime.value = t;
@@ -180,7 +186,7 @@ export function Planet({ index, project }: { index: number; project: Project }) 
         onClick={onClick}
       >
         <sphereGeometry args={[PLANET_R, 96, 96]} />
-        <shaderMaterial vertexShader={planetVertex} fragmentShader={planetFragment} uniforms={uniforms} />
+        <shaderMaterial vertexShader={planetVertex} fragmentShader={research ? researchFragment : planetFragment} uniforms={uniforms} />
       </mesh>
 
       <mesh scale={1.2}>
@@ -195,6 +201,8 @@ export function Planet({ index, project }: { index: number; project: Project }) 
         />
       </mesh>
 
+      {project.id === "matching" && <MatchingExtras {...shared} index={index} />}
+      {project.id === "bendlab" && <BendLabExtras {...shared} index={index} />}
       {project.id === "surfgambit" && <SurfExtras {...shared} />}
       {project.id === "vynt" && <VyntExtras {...shared} />}
       {project.id === "memoir" && <MemoirExtras {...shared} />}

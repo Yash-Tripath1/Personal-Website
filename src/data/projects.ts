@@ -1,5 +1,5 @@
 export type Project = {
-  id: "surfgambit" | "vynt" | "memoir" | "veyra" | "klar" | "roadsos" | "shakespeare" | "forge";
+  id: "matching" | "bendlab" | "surfgambit" | "vynt" | "memoir" | "veyra" | "klar" | "roadsos" | "shakespeare" | "forge";
   name: string;
   kind: string;
   desc: string;
@@ -14,7 +14,7 @@ export type Project = {
   rotSpeed: number;
 };
 
-export const PROJECTS: Project[] = [
+export const BUILD_PROJECTS: Project[] = [
   {
     id: "surfgambit",
     name: "SurfGambit",
@@ -135,9 +135,42 @@ export const PROJECTS: Project[] = [
 ];
 
 export const LINKS = {
+  orcid: "https://orcid.org/0009-0002-9827-698X",
   email: "tripathiyash382@gmail.com",
   github: "https://github.com/Yash-Tripath1",
   githubNote: "Yash is my nickname, which is why my GitHub username starts with it.",
   linkedin: "https://linkedin.com/in/anadi-tripathi-4a33543a6",
   glymph: "https://github.com/glymph-studio",
 };
+
+
+export type SystemId = "projects" | "research";
+export const RESEARCH: Project[] = [
+  {
+    id: "matching", name: "Sequential Matching",
+    kind: "Simulation study · Policy evaluation",
+    desc: "Which matching policies work when decisions unfold over time? A study of four policies across 120 fresh seeds and 2,880 episodes. The supplied greedy baseline performed best; clarification mattered more than the alternatives tested.",
+    hint: "send a signal through the pairings",
+    tags: ["Simulation", "Policy evaluation", "Uncertainty"],
+    repo: "https://github.com/Yash-Tripath1/sequential-matching-public-simulator-lab",
+    accent: "#b5dcff", type: 8,
+    colors: ["#80bfff", "#b5dcff", "#cdb8ff", "#b6f0d2"],
+    rim: "#b5dcff", rotSpeed: 0.055,
+  },
+  {
+    id: "bendlab", name: "BendLab",
+    kind: "Simulation study · Identifiability",
+    desc: "Can stem-bending behaviour reveal a plant model’s parameters? A mechanistic simulator combines behavioural clustering, parameter-degeneracy analysis and fits to published sunflower data. Similar behaviour need not imply similar underlying parameters.",
+    hint: "strengthen the stems’ light response",
+    tags: ["Mechanistic models", "Clustering", "Inverse problems"],
+    repo: "https://github.com/Yash-Tripath1/Bendlab",
+    accent: "#b6f0d2", type: 9,
+    colors: ["#b6f0d2", "#7ebcab", "#fff0a8", "#cdb8ff"],
+    rim: "#b6f0d2", rotSpeed: 0.04,
+  },
+];
+// Live bindings keep camera, HUD, terminal and scroll bounds in the same system.
+export let PROJECTS = BUILD_PROJECTS;
+export function selectSystem(system: SystemId) {
+  PROJECTS = system === "research" ? RESEARCH : BUILD_PROJECTS;
+}

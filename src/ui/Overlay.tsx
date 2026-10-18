@@ -66,7 +66,7 @@ function Chip({ children, color }: { children: ReactNode; color: string }) {
 function ProjectCard({ project, index }: { project: Project; index: number }) {
   const [word, setWord] = useState(state.word);
   return (
-    <article className="card glass w-full rounded-[26px] p-5 md:max-w-[470px] md:rounded-[30px] md:p-8">
+    <article className={`card glass w-full rounded-[26px] p-5 md:max-w-[470px] md:rounded-[30px] md:p-8 ${project.type >= 8 ? "term-scroll max-h-[65vh] overflow-y-auto md:max-h-[80vh]" : ""}`}>
       <div className="flex items-center justify-between gap-3 font-mono text-[10.5px] uppercase tracking-[0.2em] text-cream/70">
         <span style={{ color: project.accent }}>
           {String(index).padStart(2, "0")} / {String(PROJECTS.length).padStart(2, "0")}
@@ -135,6 +135,7 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
         </a>
       </div>
 
+      {(project.id === "matching" || project.id === "bendlab") && <a href={LINKS.orcid} target="_blank" rel="noreferrer" className="mt-4 inline-block text-xs text-mint underline underline-offset-4">ORCID ↗</a>}
       <p className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.16em] text-cream/45">
         ↳ {state.isTouch ? "tap" : "click"} the planet to {project.hint}
       </p>
@@ -169,7 +170,7 @@ function AboutCard() {
 
       <div className="mt-6 grid gap-3 md:grid-cols-2">
         {[
-          ["IIT Madras", "BS Data Science and Applications, ongoing"],
+          ["IIT Madras", "BS Data Science and Applications, online, ongoing"],
           ["University of Lucknow", "BCA, from Aug 2026"],
           ["Glymph Studio", "Cofounder, from 2026"],
           ["City Montessori School", "Mahanagar, Lucknow"],
@@ -282,7 +283,7 @@ export function Overlay({ onMusic }: { onMusic: (arg: string) => string }) {
       <HeroPocket />
       <Stop index={0} register={register} hero>
         <div className="card pointer-events-none text-center">
-          <p className="font-display text-lg italic text-cream/85 md:text-2xl">Full-stack developer & indie maker.</p>
+          <p className="font-display text-lg italic text-cream/85 md:text-2xl">Developer from Lucknow</p>
           <p
             className="mt-4 font-mono text-[11px] uppercase tracking-[0.3em] text-cream/55"
             style={{ animation: "bob 2.4s ease-in-out infinite" }}

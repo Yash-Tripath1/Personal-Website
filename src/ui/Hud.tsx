@@ -3,7 +3,7 @@ import { PROJECTS } from "../data/projects";
 import { CONTACT, HOME, STOP_COUNT, scrollToStop } from "../lib/state";
 import { TRACKS, type TrackId } from "../lib/audio";
 
-export const STOP_LABELS = ["Hello", ...PROJECTS.map((p) => p.name), "About", "Contact"];
+
 
 function Equalizer({ on }: { on: boolean }) {
   return (
@@ -123,6 +123,7 @@ export function Hud({
   onSelectTrack: (id: TrackId) => void;
   onLogo: () => void;
 }) {
+  const STOP_LABELS = ["Hello", ...PROJECTS.map((p) => p.name), "About", "Contact"];
   const projNo =
     active >= 1 && active <= PROJECTS.length
       ? `${String(active).padStart(2, "0")} / ${String(PROJECTS.length).padStart(2, "0")}`
