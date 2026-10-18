@@ -214,14 +214,21 @@ body {
   }
 }
 
-/* Shared system selector remains accessible without covering the phone header. */
-.system-switch { position: fixed; z-index: 35; top: 26px; left: 50%; transform: translateX(-50%); display: flex; padding: 4px; border: 1px solid #fff3; border-radius: 999px; background: #1c1636df; backdrop-filter: blur(16px); }
-.system-switch button { min-height: 36px; padding: 0 17px; border-radius: 999px; font-size: 12px; color: #fff7e0aa; transition: background .25s, color .25s; }
-.system-switch button[aria-pressed="true"] { background: #cdb8ff; color: #1c1636; }
-.system-switch button span { margin-left: 8px; font-family: monospace; font-size: 9px; opacity: .65; }
-.system-switch button:focus-visible { outline: 2px solid #b6f0d2; outline-offset: 3px; }
-.system-transit { position: fixed; inset: 0; z-index: 34; background: #1c1636; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
-.system-transit.is-travelling { opacity: 1; pointer-events: auto; }
-.system-transit span { font: 10px monospace; text-transform: uppercase; letter-spacing: .25em; color: #b6f0d2; }
-@media (max-width: 767px) { .system-switch { top: 72px; } .system-switch button { min-height: 38px; padding: 0 18px; } }
-@media (prefers-reduced-motion: reduce) { .system-transit, .system-switch button { transition: none; } }
+
+/* A compact orbital instrument, rather than a flat segmented toggle. */
+.system-switch { position:fixed; z-index:35; top:24px; left:50%; transform:translateX(-50%); display:flex; gap:3px; padding:5px; border:1px solid #d5c5ff30; border-radius:999px; background:linear-gradient(145deg,#302645d9,#151326ec); box-shadow:0 8px 30px #09071955,inset 0 1px 0 #fff1; backdrop-filter:blur(18px); }
+.system-switch button { position:relative; display:flex; align-items:center; gap:8px; min-height:38px; padding:0 15px; border:1px solid transparent; border-radius:999px; color:#e6dcf9a0; font-size:12px; transition:color .25s,background .3s,box-shadow .3s,border-color .3s; }
+.system-switch button:hover:not(:disabled) { color:#fff3e9; background:#ffffff08; }
+.system-switch button[aria-pressed="true"] { color:#f8eaff; border-color:#ddc3ff50; background:linear-gradient(135deg,#cdb8ff28,#ffc2d910); box-shadow:inset 0 1px 0 #ffe9ff24,0 0 18px #bca1ff14; }
+.system-switch--research button[aria-pressed="true"] { color:#ceffe5; border-color:#b6f0d24d; background:linear-gradient(135deg,#b6f0d222,#b5dcff0d); box-shadow:inset 0 1px 0 #d8ffea20,0 0 18px #b6f0d210; }
+.system-orbit { width:21px; height:21px; flex-shrink:0; opacity:.6; transition:opacity .3s,transform .45s; }
+.system-switch button[aria-pressed="true"] .system-orbit { opacity:1; transform:rotate(12deg); }
+.system-label { font-weight:500; letter-spacing:.015em; }
+.system-count { font:9px monospace; padding:2px 4px; border:1px solid currentColor; border-radius:5px; opacity:.45; }
+.system-switch button:focus-visible { outline:2px solid #b6f0d2; outline-offset:3px; }
+.system-switch button:disabled { cursor:wait; }
+.system-travel-guard { position:fixed; inset:0; z-index:50; touch-action:none; cursor:wait; }
+@media(max-width:767px) { .system-switch { top:72px; padding:4px; } .system-switch button { min-height:38px; padding:0 12px; gap:7px; } .system-orbit { width:18px; height:18px; } }
+@media(prefers-reduced-motion:reduce) { .system-switch button,.system-orbit { transition:none; } }
+
+.system-passage { position:fixed; inset:0; width:100%; height:100%; z-index:49; pointer-events:none; opacity:0; }

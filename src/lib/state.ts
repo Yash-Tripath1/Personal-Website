@@ -13,6 +13,7 @@ export function setStopCount(projectCount: number) {
 export type Flight = { from: number; to: number; t0: number; dur: number };
 
 export const state = {
+  systemTravel: null as { start: number; duration: number } | null,
   target: 0, // scroll progress (in stops)
   current: 0, // smoothed progress
   entered: false,

@@ -99,7 +99,7 @@ export function Planet({ index, project }: { index: number; project: Project }) 
     const t = s.clock.elapsedTime;
     // planets grow into view as the camera approaches, so nothing pops in;
     // neighbours stay small so the current planet owns the frame
-    const k = clamp(research ? (0.85 - d) / 0.65 : (1.45 - d) / 1.0, 0, 1);
+    const k = clamp((0.85 - d) / 0.65, 0, 1);
     const appear = k * k * (3 - 2 * k);
     hover.current += ((hovering.current ? 1 : 0) - hover.current) * Math.min(1, dt * 6);
     pulse.current = Math.max(0, pulse.current - dt * 0.8);

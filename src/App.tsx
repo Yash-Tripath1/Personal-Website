@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PROJECTS, selectSystem, type SystemId } from "./data/projects";
 import { setStopCount } from "./lib/state";
+import { SystemTransition } from "./ui/SystemTransition";
 import Scene from "./scene/Scene";
 import { Overlay } from "./ui/Overlay";
 import { Hud } from "./ui/Hud";
@@ -23,6 +24,10 @@ export default function App() {
   const changeSystem = (next: SystemId) => {
     if (next === system || travelling) return;
     setTravelling(true);
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 500 : 1900;
+    state.flight = null;
+    state.systemTravel = { start: performance.now(), duration };
+    document.body.classList.add("locked");
     window.setTimeout(() => {
       state.flight = null;
       selectSystem(next);
@@ -31,8 +36,12 @@ export default function App() {
       window.scrollTo(0, 0);
       setActive(0);
       setSystem(next);
-    }, 350);
-    window.setTimeout(() => setTravelling(false), 850);
+    }, duration * 0.5);
+    window.setTimeout(() => {
+      state.systemTravel = null;
+      setTravelling(false);
+      document.body.classList.remove("locked");
+    }, duration);
   };
   const [showPre, setShowPre] = useState(true);
   const [leaving, setLeaving] = useState(false);
@@ -205,10 +214,12 @@ export default function App() {
       </div>
 
       <Overlay key={`overlay-${system}`} onMusic={musicCommand} />
-      {entered && <nav className="system-switch" aria-label="Solar system">
-        {(["projects", "research"] as const).map((id) => <button key={id} type="button" aria-pressed={system === id} disabled={travelling} onClick={() => changeSystem(id)}>{id === "projects" ? "Projects" : "Research"}<span>{id === "projects" ? "08" : "02"}</span></button>)}
+      {entered && <nav className={`system-switch system-switch--${system}`} aria-label="Solar system" aria-busy={travelling}>
+        {(["projects", "research"] as const).map((id) => <button key={id} type="button" aria-label={`${id === "projects" ? "Projects" : "Research"} system`} aria-pressed={system === id} disabled={travelling} onClick={() => changeSystem(id)}><svg className="system-orbit" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r={id === "projects" ? 3 : 2} fill="currentColor" /><ellipse cx="12" cy="12" rx="10" ry="4" stroke="currentColor" strokeWidth="1" transform={id === "projects" ? "rotate(-28 12 12)" : "rotate(55 12 12)"} />{id === "research" && <ellipse cx="12" cy="12" rx="10" ry="4" stroke="currentColor" strokeWidth="1" transform="rotate(-55 12 12)" />}</svg><span className="system-label">{id === "projects" ? "Projects" : "Research"}</span><span className="system-count">{id === "projects" ? "08" : "02"}</span></button>)}
       </nav>}
-      <div className={`system-transit ${travelling ? "is-travelling" : ""}`} aria-hidden="true"><span>Travelling between systems</span></div>
+      {travelling && state.systemTravel && <SystemTransition start={state.systemTravel.start} duration={state.systemTravel.duration} />}
+      {travelling && <div className="system-travel-guard" aria-hidden="true" onWheel={e => e.preventDefault()} onTouchMove={e => e.preventDefault()} />}
+      <span className="sr-only" role="status">{travelling ? "Travelling between systems" : `${system === "projects" ? "Projects" : "Research"} system`}</span>
       <Hud
         visible={entered}
         active={active}
