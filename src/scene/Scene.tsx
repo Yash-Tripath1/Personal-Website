@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
+import { memo, Component, Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONTACT, ABOUT, PROJECTS, state } from "../lib/state";
@@ -22,7 +22,15 @@ function Model({ index, ready }: { index: number; ready: () => void }) {
     });
     return () => cancelAnimationFrame(frame);
   }, [ready]);
-  useFrame(({ clock, pointer }, dt) => {
+  // Keep the text and flight layers sharp even on a slow graphics adapter.
+  // Only lower the WebGL resolution after a sustained run of slow frames.
+  const slow = useRef(0);
+  useFrame(({ clock, pointer, viewport, setDpr }, dt) => {
+    slow.current = dt > 0.042 && dt < 0.3 ? slow.current + 1 : 0;
+    if (slow.current >= 10 && viewport.dpr > 0.8) {
+      slow.current = 0;
+      setDpr(Math.max(0.8, viewport.dpr * 0.8));
+    }
     const k = Math.min(0.06, dt);
     state.spin += state.velocity * k;
     state.velocity *= Math.exp(-k * 3.8);
@@ -64,7 +72,7 @@ class CanvasBoundary extends Component<{ children: ReactNode; fail: () => void }
   }
 }
 
-export default function Scene({ index }: { index: number }) {
+function Scene({ index, travelling }: { index: number; travelling: boolean }) {
   const [failed, fail] = useState(false);
   const [enabled, enable] = useState(false);
   // Check support before React Three Fiber starts its asynchronous renderer.
@@ -141,8 +149,8 @@ export default function Scene({ index }: { index: number }) {
               flat
               orthographic
               camera={{ zoom: 100, position: [0, 0, 12], near: 0.01, far: 80 }}
-              frameloop={hidden ? "never" : "always"}
-              dpr={[1, state.isTouch ? 1.35 : 1.5]}
+              frameloop={hidden || travelling ? "never" : "always"}
+              dpr={[1, state.isTouch ? 1.25 : 1.4]}
               gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
               onCreated={({ gl }) =>
                 gl.domElement.addEventListener("webglcontextlost", () => fail(true), { once: true })
@@ -162,6 +170,7 @@ export default function Scene({ index }: { index: number }) {
         <button
           type="button"
           className="hint mono"
+          style={{ "--accent": PROJECTS[index - 1]?.accent ?? "#ffcca4" } as React.CSSProperties}
           aria-label={index === 0 ? "Drag to rotate or activate for a meteor shower" : hint}
           onClick={() => {
             emit(
@@ -179,3 +188,6 @@ export default function Scene({ index }: { index: number }) {
     </div>
   );
 }
+
+// Header and progress updates must not reconfigure the renderer mid-flight.
+export default memo(Scene);

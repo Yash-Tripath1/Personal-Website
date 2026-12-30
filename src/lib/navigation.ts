@@ -22,10 +22,14 @@ export function useNavigation(still: boolean) {
   const viewport = useRef<HTMLElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const [index, show] = useState(currentStop);
+  // Keep one model resident during a trip. Intermediate stops are already
+  // rendered in the document and need no shader compilation or scene changes.
+  const [model, setModel] = useState(currentStop);
+  const [travelling, setTravelling] = useState(false);
   const [positioned, setPositioned] = useState(false);
   // Position the live canvas in the same React commit as its new model.
   useLayoutEffect(() => {
-    const page = viewport.current!.querySelectorAll<HTMLElement>(".page")[index];
+    const page = viewport.current!.querySelectorAll<HTMLElement>(".page")[model];
     const slot = page.querySelector<HTMLElement>(".slot")!;
     Object.assign(scene.current!.style, {
       top: page.offsetTop + slot.offsetTop + "px",
@@ -35,21 +39,34 @@ export function useNavigation(still: boolean) {
       transform: slot.style.transform,
       opacity: slot.style.opacity,
     });
-  }, [index]);
+  }, [model]);
   useLayoutEffect(() => {
     const el = viewport.current!;
     const pages = Array.from(el.querySelectorAll<HTMLElement>(".page"));
-    let active = currentStop(),
+    let active = positioned ? state.current : currentStop(),
       code = 0,
-      timer = 0,
-      frame = 0;
+      timer = 0;
+    let mounted = active,
+      movingScene = false;
+    function depart() {
+      if (movingScene || still) return;
+      movingScene = true;
+      setTravelling(true);
+    }
+    function arrive() {
+      mounted = active;
+      movingScene = false;
+      setModel(active);
+      setTravelling(false);
+    }
     let offsets: number[] = [];
     let destination: number | null = null;
     let previous = el.scrollTop,
       direction = 0,
       touching = false,
       fingerStart: number | null = null;
-    let lastHeight = el.clientHeight;
+    let lastHeight = el.clientHeight,
+      width = el.clientWidth;
     function down(e: TouchEvent) {
       clearTimeout(timer);
       interrupt();
@@ -62,7 +79,49 @@ export function useNavigation(still: boolean) {
       scroll();
     }
     let flight = 0;
+    let wheelGoal: number | null = null;
+    let lastFineWheel = -Infinity;
+    // Keep trackpad momentum, pinch zoom and nested scrolling native. Only
+    // interpolate the large, discrete steps sent by conventional mouse wheels.
+    function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || !e.deltaY || (e.target as Element).closest(".term-scroll")) return;
+      const notched = e.deltaMode !== 0 || e.deltaY % 100 === 0 || e.deltaY % 120 === 0;
+      if (!notched) lastFineWheel = e.timeStamp;
+      if (still || !e.cancelable || !notched || e.timeStamp - lastFineWheel < 180) {
+        interrupt();
+        // An outward wheel gesture at a boundary may produce no scroll event.
+        if (movingScene) scroll();
+        return;
+      }
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? lastHeight : 1;
+      const goal = (wheelGoal ?? el.scrollTop) + e.deltaY * unit;
+      interrupt();
+      clearTimeout(timer);
+      wheelGoal = Math.max(0, Math.min(el.scrollHeight - lastHeight, goal));
+      let time = performance.now(),
+        position = el.scrollTop;
+      const step = (now: number) => {
+        if (wheelGoal === null) return;
+        const delta = wheelGoal - position;
+        const k = 1 - Math.exp(-Math.min(40, Math.max(0, now - time)) / 55);
+        time = now;
+        const done = Math.abs(delta) < 3;
+        position += done ? delta : Math.max(-lastHeight * 0.13, Math.min(lastHeight * 0.13, delta * k));
+        el.scrollTop = position;
+        if (done) {
+          wheelGoal = null;
+          flight = 0;
+          scroll();
+        } else {
+          update();
+          flight = requestAnimationFrame(step);
+        }
+      };
+      flight = requestAnimationFrame(step);
+    }
     function interrupt() {
+      wheelGoal = null;
       cancelAnimationFrame(flight);
       flight = 0;
       destination = null;
@@ -70,10 +129,10 @@ export function useNavigation(still: boolean) {
     }
 
     function place() {
-      const slot = pages[active].querySelector<HTMLElement>(".slot")!;
+      const slot = pages[mounted].querySelector<HTMLElement>(".slot")!;
       const live = scene.current!;
       Object.assign(live.style, {
-        top: pages[active].offsetTop + slot.offsetTop + "px",
+        top: pages[mounted].offsetTop + slot.offsetTop + "px",
         left: slot.offsetLeft + "px",
         width: slot.offsetWidth + "px",
         height: slot.offsetHeight + "px",
@@ -87,13 +146,14 @@ export function useNavigation(still: boolean) {
     const moving = new Set<number>();
     const clamp = (x: number) => Math.max(0, Math.min(x, 1));
     function project() {
-      const y = el.scrollTop,
-        h = el.clientHeight;
+      const y = Math.max(0, el.scrollTop),
+        h = lastHeight;
       const row = offsets.findIndex((_, i) => i === offsets.length - 1 || offsets[i + 1] > y);
-      const a = offsets[row + 1] ?? el.scrollHeight;
+      const a = offsets[row + 1] ?? offsets[row] + pages[row].offsetHeight;
       const u = clamp((y - a + h) / h);
       state.distance = row + u;
       state.approach = still ? 0 : state.distance - active;
+      if (Math.abs(state.distance - mounted) > 0.015) depart();
       for (const i of moving)
         if (still || i < row || i > row + 1) {
           slots[i].style.transform = "";
@@ -105,7 +165,6 @@ export function useNavigation(still: boolean) {
       if (still) {
         scene.current!.style.transform = "";
         scene.current!.style.opacity = "";
-        scene.current!.style.removeProperty("--guide");
         return;
       }
       for (let i = row; i <= row + 1 && i < pages.length; i++) {
@@ -114,10 +173,10 @@ export function useNavigation(still: boolean) {
         const incoming = diff < 0;
         const phase = clamp((d - 0.035) / 0.91);
         const k = phase * phase * (3 - 2 * phase);
-        const scale = incoming ? 1 / (1 + 3.45 * k) : 1 + k * 1.25;
-        const slide = (incoming ? -0.32 : 0.19) * el.clientWidth * k;
-        const lift = (incoming ? -0.78 : 0.4) * h * k;
-        const opacity = String(1 - clamp((d - 0.51) / 0.42));
+        const scale = incoming ? 1 / (1 + 2.6 * k) : 1 + k * 0.78;
+        const slide = (incoming ? -0.29 : 0.24) * width * k;
+        const lift = (incoming ? -0.7 : 0.24) * h * k;
+        const opacity = String(1 - clamp((d - 0.32) / 0.56));
         const pose =
           d < 0.01
             ? ""
@@ -126,30 +185,30 @@ export function useNavigation(still: boolean) {
               "px," +
               lift +
               "px,0) rotate(" +
-              (incoming ? -13 : 17) * k +
+              (incoming ? -8 : 9) * k +
               "deg) scale(" +
               scale +
               ")";
         slots[i].style.transform = pose;
         slots[i].style.opacity = opacity;
-        if (i === active) {
-          scene.current!.style.setProperty("--guide", String(1 - clamp((d - 0.05) / 0.18)));
+        if (i === mounted) {
           scene.current!.style.transform = pose;
           scene.current!.style.opacity = opacity;
         }
         copies[i].style.transform =
-          d < 0.01 ? "" : "translate3d(" + -el.clientWidth * 0.12 * k + "px,0,0) scale(" + (1 - k * 0.21) + ")";
-        copies[i].style.opacity = String(1 - 0.96 * clamp((d - 0.18) / 0.62));
+          d < 0.01 ? "" : "translate3d(" + -width * 0.06 * k + "px,0,0) scale(" + (1 - k * 0.08) + ")";
+        copies[i].style.opacity = String(1 - clamp((d - 0.2) / 0.51));
         moving.add(i);
       }
     }
     function update() {
-      const middle = el.scrollTop + el.clientHeight / 2;
+      const middle = el.scrollTop + lastHeight / 2;
       const next = offsets.findIndex((_, i) => i === offsets.length - 1 || offsets[i + 1] > middle);
       if (next !== active) {
         active = next;
         Object.assign(state, { current: active, tilt: 0, spin: 0, velocity: 0, dragged: false });
         show(active);
+        if (still) arrive();
       }
       project();
     }
@@ -167,13 +226,14 @@ export function useNavigation(still: boolean) {
         const edge = direction > 0 ? offsets[from + 1] : offsets[from] + pages[from].offsetHeight - height;
         const gap = (edge - y) * direction;
         const swipe = travel * direction > height * 0.32;
-        if (Number.isFinite(gap) && gap > 1 && gap < height * (swipe ? 0.68 : 0.54)) {
+        if (Number.isFinite(gap) && gap > 1 && gap < height * (swipe ? 0.68 : 0.6)) {
           destination = direction > 0 ? from + 1 : from;
           el.scrollTo({ top: edge, behavior: "smooth" });
           return;
         }
       }
       destination = null;
+      arrive();
       if (currentStop() !== active) history.replaceState(null, "", "#" + stops[active].id);
       if (state.lastArrival !== active) {
         state.lastArrival = active;
@@ -181,15 +241,13 @@ export function useNavigation(still: boolean) {
       }
     }
     function scroll() {
+      // Guided steps project synchronously, native gestures arrive just before paint.
+      if (flight) return;
       if (el.scrollTop !== previous) direction = Math.sign(el.scrollTop - previous);
       previous = el.scrollTop;
-      if (!frame)
-        frame = requestAnimationFrame(() => {
-          frame = 0;
-          update();
-        });
+      update();
       clearTimeout(timer);
-      timer = window.setTimeout(settle, 160);
+      timer = window.setTimeout(settle, 110);
     }
     function measure() {
       const before = offsets[active];
@@ -202,42 +260,64 @@ export function useNavigation(still: boolean) {
         direction = 0;
       }
       lastHeight = el.clientHeight;
+      width = el.clientWidth;
       place();
       project();
     }
     function go(i: number, push = true) {
       if (!pages[i]) return;
       if (push && location.hash !== "#" + stops[i].id) history.pushState(null, "", "#" + stops[i].id);
+      clearTimeout(timer);
+      interrupt();
       destination = i;
-      cancelAnimationFrame(flight);
+      fingerStart = null;
       const from = el.scrollTop;
-      const span = offsets[i] - from;
-      const count = Math.abs(span) / el.clientHeight;
-      if (still || count < 0.09 || count > 2.1) {
+      const target = offsets[i];
+      const finish = () => {
         flight = 0;
         el.scrollTop = offsets[i];
-        update();
-        if (!still && count > 2.1) {
-          el.animate(
-            [
-              { opacity: 0.15, transform: "scale(.82)" },
-              { opacity: 1, transform: "none" },
-            ],
-            { duration: 600, easing: "cubic-bezier(.16,.84,.33,1)" },
-          );
-        }
-        scroll();
+        previous = el.scrollTop;
+        direction = 0;
+        settle();
+      };
+      if (still || Math.abs(target - from) < lastHeight * 0.035) {
+        finish();
         return;
       }
-      const start = performance.now();
+
+      // Travel through every measured section in either direction. Ease past
+      // each centre without stopping, reserving the slowest approach for landing.
+      const dir = Math.sign(target - from);
+      const route = offsets.filter((y) => dir * (y - from) > 1 && dir * (target - y) >= 0);
+      if (dir < 0) route.reverse();
+      const count = route.length;
+      const step = Math.max(235, 610 / Math.sqrt(count));
+      let leg = 0,
+        elapsed = 0,
+        last = performance.now();
+      let start = from;
+      depart();
       const animate = (now: number) => {
-        const t = clamp((now - start) / (760 + count * 195));
-        el.scrollTop = from + span * t * t * (3 - 2 * t);
-        if (t < 1) flight = requestAnimationFrame(animate);
-        else {
-          flight = 0;
-          scroll();
+        // A slow frame should never skip an entire planet.
+        elapsed += Math.max(0, Math.min(48, now - last));
+        last = now;
+        const end = route[leg];
+        const final = leg === count - 1;
+        const length = Math.min(1.4, Math.abs(end - start) / lastHeight);
+        const duration = (step + (final && count > 1 ? 215 : 0)) * Math.sqrt(length);
+        const t = clamp(elapsed / duration);
+        const exit = leg === 0 ? 0 : 0.42;
+        const entry = final ? 0 : 0.42;
+        const u = t * t * (3 - 2 * t) + t * (1 - t) * (exit * (1 - t) - entry * t);
+        el.scrollTop = start + (end - start) * u;
+        update();
+        if (t === 1) {
+          if (final) return finish();
+          elapsed -= duration;
+          start = end;
+          leg++;
         }
+        flight = requestAnimationFrame(animate);
       };
       flight = requestAnimationFrame(animate);
     }
@@ -248,7 +328,9 @@ export function useNavigation(still: boolean) {
       const i = stops.findIndex((s) => "#" + s.id === a.hash);
       if (i < 0) return;
       e.preventDefault();
-      go(i);
+      const step = Number(a.dataset.step);
+      if (step && destination !== null) go((destination + step + pages.length) % pages.length);
+      else go(i);
       if (e.detail === 0) pages[i].focus({ preventScroll: true });
     }
     const restore = () => go(currentStop(), false);
@@ -295,6 +377,7 @@ export function useNavigation(still: boolean) {
     measure();
     if (!positioned) el.scrollTop = offsets[active];
     update();
+    arrive();
     place();
     setPositioned(true);
     pages.forEach((p) => resize.observe(p));
@@ -302,7 +385,7 @@ export function useNavigation(still: boolean) {
     el.addEventListener("touchstart", down, { passive: true });
     el.addEventListener("touchend", up, { passive: true });
     el.addEventListener("touchcancel", up, { passive: true });
-    el.addEventListener("wheel", interrupt, { passive: true });
+    el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("scroll", scroll, { passive: true });
     document.addEventListener("click", click);
     window.addEventListener("hashchange", restore);
@@ -314,20 +397,20 @@ export function useNavigation(still: boolean) {
         slots[i].style.transform = copies[i].style.transform = "";
         slots[i].style.opacity = copies[i].style.opacity = "";
       }
-      el.getAnimations().forEach((animation) => animation.cancel());
+      if (movingScene) history.replaceState(null, "", "#" + stops[active].id);
       cancelAnimationFrame(flight);
       resize.disconnect();
       clearTimeout(timer);
-      cancelAnimationFrame(frame);
+
       el.removeEventListener("touchstart", down);
       el.removeEventListener("touchend", up);
       el.removeEventListener("touchcancel", up);
-      el.removeEventListener("wheel", interrupt);
+      el.removeEventListener("wheel", wheel);
       el.removeEventListener("scroll", scroll);
       document.removeEventListener("click", click);
       window.removeEventListener("hashchange", restore);
       window.removeEventListener("keydown", key);
     };
   }, [still, positioned]);
-  return { viewport, scene, index, positioned };
+  return { viewport, scene, index, positioned, model, travelling };
 }
