@@ -71,41 +71,6 @@ export function verseRingTexture() {
   return ring;
 }
 
-const radialCache = new Map<string, THREE.CanvasTexture>();
-export function radialTexture(color: string) {
-  const hit = radialCache.get(color);
-  if (hit) return hit;
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d")!;
-  const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  grd.addColorStop(0, color);
-  grd.addColorStop(0.45, color + "55");
-  grd.addColorStop(1, color + "00");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  radialCache.set(color, t);
-  return t;
-}
-
-let dot: THREE.CanvasTexture | null = null;
-export function dotTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d")!;
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, "#ffffffff");
-  grd.addColorStop(0.5, "#ffffff88");
-  grd.addColorStop(1, "#ffffff00");
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
-  dot = new THREE.CanvasTexture(c);
-  dot.colorSpace = THREE.SRGBColorSpace;
-  return dot;
-}
-
 // A tiny "screen" for the astronaut's laptop: lines of mint code scrolling by.
 let code: THREE.CanvasTexture | null = null;
 export function codeTexture() {
@@ -144,12 +109,12 @@ export function hashWord(word: string) {
 export function auraFromWord(word: string) {
   const [a, b] = hashWord(word.trim().toLowerCase() || "void");
   const hue = (a % 360) / 360;
-  const sat = 0.65 + ((b >>> 3) % 20) / 100;
+  const sat = 0.85 + ((b >>> 3) % 14) / 100;
   const freq = 0.7 + ((a >>> 9) % 100) / 40; // 0.7 to 3.2
   const form = (b >>> 5) % 3;
-  const c1 = new THREE.Color().setHSL(hue, sat, 0.78);
-  const c2 = new THREE.Color().setHSL((hue + 0.12) % 1, sat, 0.8);
-  const c3 = new THREE.Color().setHSL((hue + 0.32) % 1, sat, 0.76);
-  const c4 = new THREE.Color().setHSL((hue + 0.5) % 1, 0.9, 0.9);
+  const c1 = new THREE.Color().setHSL(hue, sat, 0.27);
+  const c2 = new THREE.Color().setHSL((hue + 0.14) % 1, sat, 0.36);
+  const c3 = new THREE.Color().setHSL((hue + 0.42) % 1, sat, 0.48);
+  const c4 = new THREE.Color().setHSL((hue + 0.7) % 1, 0.9, 0.58);
   return { c1, c2, c3, c4, freq, form };
 }

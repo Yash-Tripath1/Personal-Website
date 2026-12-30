@@ -1,4 +1,3 @@
-// Dedicated research surfaces. The original eight project shaders are unchanged.
 export const researchFragment = /* glsl */ `
 precision highp float;
 varying vec2 vUv;
@@ -19,7 +18,7 @@ float segment(vec2 p, vec2 a, vec2 b) {
 void main() {
   vec3 p=normalize(vObjPos);
   vec3 n=normalize(vNormalW);
-  vec3 viewDir=normalize(cameraPosition-vWorldPos);
+  vec3 viewDir=vec3(0.,0.,1.);
   vec3 col;
   vec3 glow=vec3(0.0);
   if (uType < 8.5) {
@@ -63,9 +62,9 @@ void main() {
     glow=curves*vec3(0.46,0.82,0.57)*(0.3+scan*0.4+uPulse);
     col+=vec3(0.22,0.29,0.10)*pow(tissue,18.0)*0.2;
   }
-  float light=0.45+0.55*smoothstep(-0.4,0.9,dot(n,normalize(vec3(-0.5,0.6,0.9))));
+  float light=0.032+1.12*smoothstep(-0.34,0.95,dot(n,normalize(vec3(-0.7,0.6,0.24))));
   float fres=pow(1.0-max(dot(n,viewDir),0.0),3.0);
-  col=col*light+glow+uRim*fres*(0.25+uHover*0.35);
+  col=col*light+glow*(.27+.64*light)+uRim*fres*(0.25+uHover*0.35);
   col+=uPulse*0.08;
   gl_FragColor=vec4(col,1.0);
   #include <colorspace_fragment>

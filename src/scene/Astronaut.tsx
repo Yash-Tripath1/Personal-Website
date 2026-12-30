@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { CONTACT, IS_MOBILE, state } from "../lib/state";
-import { cameraDistance, stopPos, visibleHeight } from "../lib/layout";
-import { on, setCursorLabel, toast } from "../lib/bus";
+import { on, toast } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { codeTexture } from "./textures";
 
@@ -23,16 +22,8 @@ const PINK = "#ff9fb8";
 const PEACH = "#ffb29e";
 const LILAC = "#cdb8ff";
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const appearFor = (d: number) => {
-  const k = clamp((2.3 - d) / 0.9, 0, 1);
-  return k * k * (3 - 2 * k);
-};
 const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
-
-// half width of the whole scene (orbiting envelopes included), in world units
-const HALF_EXTENT = 2.9;
 const CLICK_COOLDOWN_MS = 2600;
 
 const MAIL = ["#fff4ea", "#ffc2d9", "#b6f0d2", "#cdb8ff", "#b5dcff"];
@@ -62,7 +53,6 @@ function Envelope({ color }: { color: string }) {
 }
 
 export function ContactAstronaut() {
-  const [x, y, z] = stopPos(CONTACT);
   const root = useRef<THREE.Group>(null!);
   const body = useRef<THREE.Group>(null!);
   const head = useRef<THREE.Group>(null!);
@@ -101,25 +91,7 @@ export function ContactAstronaut() {
     if (d >= 2.3) return;
     const t = s.clock.elapsedTime;
 
-    // ---- fit into the free space beside the terminal (or above it on phones) ----
-    const w = s.size.width;
-    const h = s.size.height;
-    const aspect = w / h;
-    const D = cameraDistance(CONTACT, aspect);
-    let fit: number;
-    if (aspect >= 1) {
-      const ppu = h / visibleHeight(D);
-      const cardLeft = w * 0.95 - Math.min(640, w * 0.9);
-      const centre = cardLeft / 2;
-      const room = Math.max(0, Math.min(centre - 14, cardLeft - 24 - centre));
-      fit = clamp(room / (HALF_EXTENT * ppu), 0.45, 1.15);
-    } else {
-      const W = visibleHeight(D) * aspect;
-      fit = clamp((W * 0.92) / (2 * HALF_EXTENT), 0.5, 1.2);
-    }
-    root.current.scale.setScalar(Math.max(appearFor(d), 0.0001) * fit);
-    root.current.position.y = y + Math.sin(t * 0.6) * 0.18;
-
+    root.current.rotation.set(state.tilt,state.spin,0);
     // ---- what is the astronaut doing? ----
     if (d < 0.5) {
       idle.current -= dt;
@@ -184,7 +156,7 @@ export function ContactAstronaut() {
   });
 
   const onClick = (e: { stopPropagation: () => void; nativeEvent: MouseEvent }) => {
-    if (Math.abs(state.current - CONTACT) > 0.6) return;
+    if (state.dragged || Math.abs(state.current - CONTACT) > 0.6) return;
     e.stopPropagation();
     const now = performance.now();
     if (now - lastClick.current < CLICK_COOLDOWN_MS) return;
@@ -194,14 +166,11 @@ export function ContactAstronaut() {
   };
 
   return (
-    <group ref={root} position={[x, y, z]}>
+    <group ref={root} >
       {/* invisible hit area, generous enough for a thumb */}
       <mesh
         position={[0, 0.3, 0]}
-        onPointerOver={() => {
-          if (Math.abs(state.current - CONTACT) < 0.6) setCursorLabel(state.isTouch ? "" : "wave?");
-        }}
-        onPointerOut={() => setCursorLabel("")}
+
         onClick={onClick}
       >
         <sphereGeometry args={[IS_MOBILE ? 2.3 : 2, 10, 10]} />

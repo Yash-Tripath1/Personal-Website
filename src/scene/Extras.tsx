@@ -220,7 +220,7 @@ export function KlarExtras({ pulse }: Shared) {
       {cols.map((c, i) => (
         <mesh key={i} ref={(el) => void (el && (refs.current[i] = el))}>
           <sphereGeometry args={[0.17 + i * 0.03, 24, 24]} />
-          <meshBasicMaterial color={c} />
+          <meshStandardMaterial color={c} />
         </mesh>
       ))}
     </group>
@@ -239,9 +239,9 @@ export function RoadExtras({ pulse }: Shared) {
   const off = useMemo(() => new THREE.Color("#2a2150"), []);
   useFrame((s) => {
     const t = s.clock.elapsedTime;
-    const flip = Math.sin(t * 8) > 0;
+    const flip = Math.sin(t * 4) > 0;
     const rm = ring.current.material as THREE.MeshBasicMaterial;
-    rm.color.copy(Math.sin(t * 3) > 0 ? redC : blueC);
+    rm.color.copy(Math.sin(t * 2) > 0 ? redC : blueC);
     (red.current.material as THREE.MeshBasicMaterial).color.copy(flip ? redC : off);
     (blue.current.material as THREE.MeshBasicMaterial).color.copy(flip ? off : blueC);
     const a = t * 0.9;
@@ -327,7 +327,7 @@ export function ForgeExtras({ pulse }: Shared) {
         {dabs.map((d, i) => (
           <mesh key={i} position={d.pos}>
             <sphereGeometry args={[d.size, 14, 14]} />
-            <meshBasicMaterial color={d.c} transparent opacity={d.o} />
+            <meshStandardMaterial color={d.c} transparent opacity={d.o} />
           </mesh>
         ))}
       </group>

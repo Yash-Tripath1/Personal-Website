@@ -36,6 +36,7 @@ export const planetFragment = /* glsl */ `
   uniform vec3 uD;
   uniform vec3 uRim;
   uniform sampler2D uTex;
+  uniform sampler2D uWeather;
 
   float hash31(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
@@ -74,7 +75,7 @@ export const planetFragment = /* glsl */ `
 
   // 0: SurfGambit, wireframe then layout boxes then paint
   vec3 surfgambit(vec2 uv, vec3 p, out vec3 glow) {
-    float phase = fract((uTime - uStart) * 0.07);
+    float phase = clamp((uTime - uStart) * .46,0.,1.);
     float r = 1.3 - 2.6 * smoothstep(0.05, 0.85, phase);
     float d = p.y - r;
 
@@ -91,11 +92,14 @@ export const planetFragment = /* glsl */ `
     float edge = 1.0 - smoothstep(0.0, 0.08, min(min(bf.x, 1.0 - bf.x), min(bf.y, 1.0 - bf.y)));
     vec3 boxCol = mix(fill * 0.8 + 0.1, uD, edge);
 
-    float h = fbm(p * 2.4 + 2.0);
-    vec3 sea = mix(uC, uB, smoothstep(0.25, 0.5, h));
-    vec3 land = mix(uD, uA, smoothstep(0.55, 0.75, h));
-    vec3 paint = mix(sea, land, smoothstep(0.5, 0.56, h));
 
+    vec3 terrain = texture2D(uWeather,uv).rgb;
+    float h = terrain.g*.76+terrain.b*.24;
+    vec3 sea = mix(vec3(.008,.031,.12),vec3(.041,.51,.68),smoothstep(.18,.5,h));
+    vec3 land = mix(vec3(.025,.21,.23),uD,smoothstep(.53,.79,h));
+    vec3 paint = mix(sea,land,smoothstep(.49,.51,h));
+    paint += smoothstep(.68,.94,terrain.b)*.64;
+    paint += vec3(.07,.33,.19)*wire*.26;
     vec3 c = mix(wireCol, boxCol, smoothstep(-0.31, -0.27, d));
     c = mix(c, paint, smoothstep(-0.02, 0.02, d));
     glow = uD * exp(-abs(d) * 38.0) * 0.9;
@@ -112,8 +116,8 @@ export const planetFragment = /* glsl */ `
     return c;
   }
   vec3 vynt(vec2 uv0) {
-    vec2 uv = uv0;
-    float m = mod(floor(uMode), 4.0);
+    vec2 uv = uv0; uv.y += texture2D(uWeather,uv).b*.063;
+    float m = mod(floor(uMode*.45), 4.0);
     if (m == 1.0) uv = floor(uv * vec2(60.0, 30.0)) / vec2(60.0, 30.0);
     if (m == 3.0) {
       float row = floor(uv.y * 40.0);
@@ -159,20 +163,21 @@ export const planetFragment = /* glsl */ `
     if (uForm > 1.5) pat = sin(atan(p.x, p.z) * (4.0 + fr * 3.0) + n1 * 4.0 + uTime * 0.5);
     else if (uForm > 0.5) pat = sin(p.y * (10.0 + fr * 6.0) + n1 * 5.0 + uTime * fr);
     else pat = sin((n1 + n2) * 8.0 + uTime * fr);
-    c += uD * (pat * 0.5 + 0.5) * 0.22;
+    c *= .42+.69*texture2D(uWeather,vUv).b;
+    c += uD * pow(pat*.5+.5,5.)*.65;
     float pulse = 0.88 + 0.12 * sin(uTime * fr * 1.6);
-    glow = c * 0.35 * pulse;
+    glow = c * 0.19 * pulse;
     return c * pulse;
   }
 
   // 4: Klar, calm continents
   vec3 klar(vec3 p) {
-    float h = fbm(p * 2.1 + vec3(3.0, 1.0, 7.0));
+    vec3 rock = texture2D(uWeather,vUv+vec2(.45,0.)).rgb; float h = rock.g*.7+rock.b*.3;
     float land = smoothstep(0.5, 0.535, h);
     float reg = fbm(p * 1.3 + vec3(9.0, 4.0, 2.0));
     vec3 lc = mix(uA, uB, smoothstep(0.38, 0.42, reg));
     lc = mix(lc, uC, smoothstep(0.55, 0.59, reg));
-    vec3 ocean = mix(uD, uD * vec3(0.9, 0.93, 1.0), fbm(p * 6.0));
+    vec3 ocean = mix(vec3(.01,.02,.14),uD*.55,h);
     float coast = smoothstep(0.5, 0.525, h) * (1.0 - smoothstep(0.535, 0.57, h));
     vec3 c = mix(ocean, lc * (0.95 + 0.1 * noise(p * 18.0)), land);
     c += coast * 0.12;
@@ -219,7 +224,7 @@ export const planetFragment = /* glsl */ `
       vec3 ctr = cell + 0.5 + (h3 - 0.5) * 0.7;
       float rad = 0.55 + 0.35 * h3.x;
       float d = length(q - ctr);
-      float dab = smoothstep(rad, rad * 0.5, d);
+      float dab = 1.-smoothstep(rad*.5,rad,d);
       dab *= 0.75 + 0.25 * noise(q * 7.0 + h3 * 10.0);
       vec3 c = h3.y < 0.25 ? uA : (h3.y < 0.5 ? uB : (h3.y < 0.75 ? uC : uD));
       acc = mix(acc, c, dab * 0.92);
@@ -229,7 +234,7 @@ export const planetFragment = /* glsl */ `
 
   void main() {
     vec3 n = normalize(vNormalW);
-    vec3 viewDir = normalize(cameraPosition - vWorldPos);
+    vec3 viewDir = vec3(0.,0.,1.);
     vec3 p = normalize(vObjPos);
     vec3 col = vec3(0.0);
     vec3 glow = vec3(0.0);
@@ -239,24 +244,28 @@ export const planetFragment = /* glsl */ `
     if (t == 0) col = surfgambit(vUv, p, glow);
     else if (t == 1) col = vynt(vUv);
     else if (t == 2) col = memoir(vUv, p);
-    else if (t == 3) { col = veyra(p, glow); shade = 0.45; }
+    else if (t == 3) { col = veyra(p, glow); shade = 0.77; }
     else if (t == 4) col = klar(p);
     else if (t == 5) col = roadsos(p, glow);
     else if (t == 6) col = shakespeare(vUv, p);
     else col = forge(p);
 
-    vec3 L = normalize(vec3(-0.55, 0.45, 0.75));
-    float lit = smoothstep(-0.35, 0.9, dot(n, L));
-    vec3 shadowTint = vec3(0.5, 0.45, 0.78);
-    vec3 shaded = mix(col * shadowTint, col * 1.08, lit);
-    col = mix(col, shaded, shade);
-
-    col += glow;
-
-    float fres = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-    col += uRim * fres * (0.5 + uHover * 0.7);
-    col += vec3(uHover * 0.05 + uPulse * 0.28);
-
+    vec3 rock = texture2D(uWeather, vUv).rgb;
+    if (t == 7) col = mix(vec3(.18,.02,.04),col,rock.r*.55+rock.b*.72);
+    if (t == 2) col = mix(col,vec3(.93,.24,.075),.42*rock.g);
+    if (t == 5) col *= .22;
+    col *= .62+.58*rock.b;
+    vec3 L = normalize(vec3(-.72,.59,.31));
+    float incidence = dot(n,L);
+    float lit = smoothstep(-.32,.94,incidence);
+    vec3 shaded = col*mix(vec3(.008,.011,.047),vec3(1.16,1.11,1.08),lit);
+    col = mix(col*.33, shaded, shade);
+    col += glow*(.22+.56*lit);
+    float edge = 1.-clamp(dot(n,viewDir),0.,1.);
+    col += uRim*pow(edge,3.)*(.095+.92*lit+uHover*.21);
+    col += vec3(.41,.62,1.)*pow(edge,9.)*(.2+lit);
+    col += uRim*pow(1.-abs(incidence),5.)*.024;
+    col += uRim*uPulse*.12;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -279,41 +288,13 @@ export const atmoFragment = /* glsl */ `
   varying vec3 vW;
   uniform vec3 uColor;
   uniform float uIntensity;
-  uniform float uPow;
-  void main() {
-    float f = pow(1.0 - max(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0), uPow);
-    gl_FragColor = vec4(uColor, f * uIntensity);
-    #include <colorspace_fragment>
-  }
-`;
 
-export const starVertex = /* glsl */ `
-  attribute float aSize;
-  attribute float aPhase;
-  attribute vec3 aColor;
-  uniform float uTime;
-  uniform float uPx;
-  varying vec3 vColor;
-  varying float vTw;
   void main() {
-    vColor = aColor;
-    vTw = 0.55 + 0.45 * sin(uTime * (0.6 + aPhase) + aPhase * 40.0);
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * uPx * clamp(70.0 / -mv.z, 0.7, 4.0);
-    gl_Position = projectionMatrix * mv;
-  }
-`;
 
-export const starFragment = /* glsl */ `
-  precision highp float;
-  varying vec3 vColor;
-  varying float vTw;
-  void main() {
-    vec2 c = gl_PointCoord - 0.5;
-    float d = length(c);
-    float a = smoothstep(0.5, 0.0, d);
-    a = pow(a, 1.6) * vTw;
-    gl_FragColor = vec4(vColor, a);
+    vec3 n=normalize(vN);
+    float d=abs(length(n.xy)*1.2-1.);
+    float f=exp(-d*24.)*(.24+.25*max(0.,n.y-n.x));
+    gl_FragColor=vec4(uColor,f*uIntensity);
     #include <colorspace_fragment>
   }
 `;

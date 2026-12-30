@@ -1,200 +1,202 @@
 import { useEffect, useRef, useState } from "react";
-import { PROJECTS } from "../data/projects";
-import { CONTACT, HOME, STOP_COUNT, scrollToStop } from "../lib/state";
 import { TRACKS, type TrackId } from "../lib/audio";
+import { BUILD_PROJECTS, RESEARCH } from "../data/projects";
+import { ABOUT, stops } from "../lib/state";
+import { Arrow, number } from "./Overlay";
 
-
-
-function Equalizer({ on }: { on: boolean }) {
-  return (
-    <span className="flex h-4 items-end gap-[2px]">
-      {[0, 1, 2, 3].map((i) => (
-        <span
-          key={i}
-          className="w-[2px] rounded bg-cream"
-          style={{
-            height: on ? undefined : 4,
-            animation: on ? `eq ${0.7 + i * 0.17}s ease-in-out ${i * 0.1}s infinite` : "none",
-          }}
-        />
-      ))}
-    </span>
-  );
-}
-
-function MusicMenu({
+export function Header({
+  index,
   soundOn,
   track,
-  onToggleSound,
-  onSelectTrack,
+  onToggle,
+  onTrack,
 }: {
+  index: number;
   soundOn: boolean;
   track: TrackId;
-  onToggleSound: () => void;
-  onSelectTrack: (id: TrackId) => void;
+  onToggle: () => void;
+  onTrack: (id: TrackId) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const current = TRACKS.find((t) => t.id === track) ?? TRACKS[0];
-
+  const sound = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    function close(e: Event) {
+      if (!sound.current?.contains(e.target as Node)) setOpen(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        sound.current?.querySelector("button")?.focus();
+      }
+    }
     if (!open) return;
-    const close = (e: PointerEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", esc);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
+    document.addEventListener("keydown", escape);
     return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", esc);
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
+      document.removeEventListener("keydown", escape);
     };
   }, [open]);
-
+  const section = index === 0 ? 0 : index <= BUILD_PROJECTS.length ? 1 : index < ABOUT ? 2 : index === ABOUT ? 3 : 4;
   return (
-    <div ref={wrap} className="pointer-events-auto relative">
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="flex h-9 items-center gap-2 rounded-full border border-cream/30 bg-white/5 px-3.5 font-mono text-[11px] uppercase tracking-widest backdrop-blur-md transition hover:bg-white/15"
-        aria-label="Choose music"
-        aria-expanded={open}
-      >
-        <Equalizer on={soundOn} />
-        <span className="hidden sm:inline">{soundOn ? current.name : "music off"}</span>
-        <span className={`text-[9px] transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
-      </button>
-
-      {open && (
-        <div
-          className="glass-solid absolute right-0 top-12 w-[250px] rounded-2xl p-2"
-          style={{ animation: "menuIn 0.18s ease-out" }}
-        >
-          <p className="px-3 pb-1.5 pt-2 font-mono text-[10px] uppercase tracking-[0.2em] text-cream/50">Pick a track</p>
-          {TRACKS.map((t) => {
-            const selected = soundOn && t.id === track;
-            return (
-              <button
-                key={t.id}
-                onClick={() => onSelectTrack(t.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
-                  selected ? "bg-blush/15" : "hover:bg-white/10"
-                }`}
-              >
-                <span className="grid h-5 w-5 shrink-0 place-items-center">
-                  {selected ? <Equalizer on /> : <span className="h-1.5 w-1.5 rounded-full bg-cream/40" />}
-                </span>
-                <span className="min-w-0">
-                  <span className={`block font-display text-[15px] font-bold leading-tight ${selected ? "text-blush" : ""}`}>
-                    {t.name}
-                  </span>
-                  <span className="block truncate text-[12px] text-cream/55">{t.mood}</span>
-                </span>
-              </button>
-            );
-          })}
-          <div className="mt-1 border-t border-white/10 pt-1">
-            <button
-              onClick={onToggleSound}
-              className="w-full rounded-xl px-3 py-2.5 text-left font-mono text-[11px] uppercase tracking-widest text-cream/80 transition hover:bg-white/10"
-            >
-              {soundOn ? "Turn music off" : "Turn music on"}
-            </button>
-          </div>
+    <header>
+      <a className="brand" href="#home" aria-label="Anadi Tripathi home">
+        <svg width="45" height="42" viewBox="0 0 48 44" fill="none" aria-hidden="true">
+          <g transform="rotate(-26 24 22)">
+            <circle cx="24" cy="22" r="13" fill="currentColor" />
+            <path d="M11 20q0 5 13 5t13-5" stroke="#0a0d18" strokeWidth="3" />
+            <path d="M11 17Q2 19 2 22c0 8 44 8 44 0q0-3-9-5" stroke="currentColor" strokeWidth="1.7" />
+          </g>
+          <path d="M36 0q0 6-6 6 6 0 6 6 0-6 6-6-6 0-6-6" fill="var(--gold)" />
+        </svg>
+        Anadi Tripathi
+      </a>
+      <nav aria-label="Main">
+        {["Home", "Projects", "Research", "About"].map((name, i) => (
+          <a
+            key={name}
+            href={"#" + ["home", BUILD_PROJECTS[0].id, RESEARCH[0].id, "about"][i]}
+            aria-current={section === i ? "page" : undefined}
+          >
+            {name}
+          </a>
+        ))}
+      </nav>
+      <div className="utilities">
+        <div className="sound" ref={sound}>
+          <button type="button" aria-label="Sound" aria-pressed={soundOn} onClick={onToggle}>
+            <span className="wave">
+              {[6, 14, 20, 10, 16, 7].map((h, i) => (
+                <i key={i} style={{ height: h, animationDelay: i * -0.17 + "s" }} />
+              ))}
+            </span>
+            <span>Sound {soundOn ? "on" : "off"}</span>
+          </button>
+          <button aria-label="Choose soundtrack" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" stroke="currentColor" fill="none">
+              <path d="m3 6 5 5 5-5" />
+            </svg>
+          </button>
+          {open && (
+            <div className="tracks">
+              {TRACKS.map((t) => (
+                <button
+                  key={t.id}
+                  aria-pressed={soundOn && track === t.id}
+                  onClick={() => {
+                    onTrack(t.id);
+                    setOpen(false);
+                  }}
+                >
+                  {t.name}
+                  <small>{t.mood}</small>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-    </div>
+        <a className="pill contact" href="#contact" aria-current={section === 4 ? "page" : undefined}>
+          Contact <Arrow angle={-45} />
+        </a>
+      </div>
+    </header>
   );
 }
 
-export function Hud({
-  visible,
-  active,
-  soundOn,
-  track,
-  onToggleSound,
-  onSelectTrack,
-  onLogo,
+export function Navigation({
+  index,
+  paused,
+  reduced,
+  toggleMotion,
 }: {
-  visible: boolean;
-  active: number;
-  soundOn: boolean;
-  track: TrackId;
-  onToggleSound: () => void;
-  onSelectTrack: (id: TrackId) => void;
-  onLogo: () => void;
+  index: number;
+  paused: boolean;
+  reduced: boolean;
+  toggleMotion: () => void;
 }) {
-  const STOP_LABELS = ["Hello", ...PROJECTS.map((p) => p.name), "About", "Contact"];
-  const projNo =
-    active >= 1 && active <= PROJECTS.length
-      ? `${String(active).padStart(2, "0")} / ${String(PROJECTS.length).padStart(2, "0")}`
-      : "";
+  const dialog = useRef<HTMLDialogElement>(null);
   return (
-    <div
-      className="pointer-events-none fixed inset-0 z-30 transition-opacity duration-1000"
-      style={{ opacity: visible ? 1 : 0, transitionDelay: visible ? "1.2s" : "0s" }}
-    >
-      {/* top left logo: a tiny planet with a tilted ring — the site's little mascot */}
-      <button
-        onClick={onLogo}
-        className="pointer-events-auto absolute left-5 top-5 flex items-center gap-2.5 md:left-9 md:top-7"
-        aria-label="Back to the start"
-      >
-        <span className="relative grid h-9 w-9 place-items-center" aria-hidden>
-          <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full">
-            <ellipse cx="18" cy="18" rx="16" ry="6.5" fill="none" stroke="rgba(255,194,217,0.5)" strokeWidth="1" transform="rotate(-16 18 18)" />
-          </svg>
-          <span
-            className="h-[18px] w-[18px] rounded-full"
-            style={{
-              background: "linear-gradient(135deg, #cdb8ff 0%, #ffc2d9 55%, #b5dcff 100%)",
-              boxShadow: "0 0 14px 2px rgba(205,184,255,0.45), inset -2px -3px 5px rgba(28,22,54,0.5)",
-            }}
-          />
-        </span>
-        <span className="hidden font-display text-lg font-bold italic leading-none sm:block">Anadi</span>
-      </button>
-
-      {/* top right controls */}
-      <div className="absolute right-5 top-5 flex items-center gap-2 md:right-9 md:top-7">
-        <MusicMenu soundOn={soundOn} track={track} onToggleSound={onToggleSound} onSelectTrack={onSelectTrack} />
-        <button
-          onClick={() => scrollToStop(CONTACT)}
-          className="pointer-events-auto h-9 rounded-full bg-blush px-4 font-sans text-xs font-bold text-ink transition hover:scale-105"
-        >
-          Say hi
-        </button>
-      </div>
-
-      {/* nav dots */}
-      <nav className="absolute right-4 top-1/2 hidden -translate-y-1/2 flex-col items-end gap-3 md:flex" aria-label="Planets">
-        {Array.from({ length: STOP_COUNT }, (_, i) => (
-          <button
-            key={i}
-            onClick={() => scrollToStop(i)}
-            className="group pointer-events-auto flex items-center gap-3"
-            aria-label={STOP_LABELS[i]}
+    <>
+      <footer>
+        <button className="index-button" onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 18 18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            aria-hidden="true"
           >
-            <span className="translate-x-2 font-mono text-[10px] uppercase tracking-widest text-cream opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100">
-              {STOP_LABELS[i]}
-            </span>
-            <span
-              className="block rounded-full bg-cream transition-all"
-              style={{
-                width: active === i ? 10 : 6,
-                height: active === i ? 10 : 6,
-                opacity: active === i ? 1 : 0.4,
-                boxShadow: active === i ? "0 0 14px 2px rgba(255,194,217,0.8)" : "none",
-              }}
-            />
-          </button>
-        ))}
-      </nav>
-
-      {/* bottom left counter */}
-      <div className="absolute bottom-5 left-5 flex items-baseline gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-cream/70 md:bottom-7 md:left-9">
-        <span className="text-cream">{projNo || (active === HOME ? "about" : active === CONTACT ? "end" : "start")}</span>
-        <span className="hidden sm:inline">{STOP_LABELS[active]}</span>
-      </div>
-    </div>
+            {[0, 1, 2, 3].map((i) => (
+              <rect key={i} x={1 + 9 * (i % 2)} y={1 + 9 * Math.floor(i / 2)} rx="1" width="6" height="6" />
+            ))}
+          </svg>
+          <span>Index</span>
+        </button>
+        <nav className="rail" aria-label="Destinations">
+          {stops.map((s, i) => (
+            <a key={s.id} href={"#" + s.id} aria-label={s.name} aria-current={index === i ? "step" : undefined}>
+              <i className={"orb orb-" + i} />
+              <span>{s.name}</span>
+            </a>
+          ))}
+        </nav>
+        <div className="pager">
+          <span className="mono">
+            {number(index + 1)} <span>/ {number(stops.length)}</span>
+          </span>
+          {[-1, 1].map((d) => (
+            <a
+              key={d}
+              className="circle"
+              href={"#" + stops[(index + d + stops.length) % stops.length].id}
+              aria-label={d < 0 ? "Previous destination" : "Next destination"}
+            >
+              <Arrow angle={d < 0 ? 180 : 0} />
+            </a>
+          ))}
+        </div>
+      </footer>
+      <dialog
+        ref={dialog}
+        aria-label="Portfolio index"
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current?.close();
+        }}
+      >
+        <div className="directory">
+          <div className="directory-title">
+            <h2>Index</h2>
+            {!reduced && (
+              <button type="button" className="motion" aria-pressed={paused} onClick={toggleMotion}>
+                {paused ? "Resume motion" : "Pause motion"}
+              </button>
+            )}
+            <button className="circle" aria-label="Close index" onClick={() => dialog.current?.close()}>
+              ×
+            </button>
+          </div>
+          <nav aria-label="Portfolio index">
+            {stops.map((s, i) => (
+              <a
+                href={"#" + s.id}
+                key={s.id}
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => dialog.current?.close()}
+              >
+                <span className="mono">{number(i + 1)}</span>
+                <i className={"orb orb-" + i} />
+                {s.name}
+                <small>{i > 0 && i < ABOUT ? (i <= BUILD_PROJECTS.length ? "Project" : "Research") : ""}</small>
+                <Arrow />
+              </a>
+            ))}
+          </nav>
+        </div>
+      </dialog>
+    </>
   );
 }
