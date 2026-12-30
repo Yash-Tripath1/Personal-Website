@@ -105,6 +105,7 @@ export function useNavigation(still: boolean) {
       if (still) {
         scene.current!.style.transform = "";
         scene.current!.style.opacity = "";
+        scene.current!.style.removeProperty("--guide");
         return;
       }
       for (let i = row; i <= row + 1 && i < pages.length; i++) {
@@ -307,6 +308,13 @@ export function useNavigation(still: boolean) {
     window.addEventListener("hashchange", restore);
     window.addEventListener("keydown", key);
     return () => {
+      // A mode switch can happen midway through a flight, before project()
+      // gets another chance to reset the outgoing and incoming sections.
+      for (const i of moving) {
+        slots[i].style.transform = copies[i].style.transform = "";
+        slots[i].style.opacity = copies[i].style.opacity = "";
+      }
+      el.getAnimations().forEach((animation) => animation.cancel());
       cancelAnimationFrame(flight);
       resize.disconnect();
       clearTimeout(timer);

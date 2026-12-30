@@ -399,13 +399,91 @@ main:has(.stage[data-ready="true"]) .page[data-active="true"] .placeholder {
   object-fit: contain;
   pointer-events: none;
 }
-.motion {
+
+.footer-tools,
+.motion-control,
+.start-motion,
+.motion-setting {
+  display: flex;
+  align-items: center;
+}
+.footer-tools {
+  gap: clamp(6px, 1.3vw, 24px);
+}
+.motion-control {
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--gold);
+  height: 40px;
+  width: 40px;
+  border: 1px solid var(--line);
+}
+.motion-control:hover,
+.start-motion:hover {
+  background: #232739;
+  border-color: var(--gold);
+}
+.start-motion {
+  pointer-events: auto;
+  justify-content: center;
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 44px;
+  padding-inline: 19px;
+  gap: 10px;
+  white-space: nowrap;
+  border-radius: 99px;
+  font-weight: 550;
+  font-size: 14px;
+  color: var(--gold);
+  border: 1px solid #ffcca460;
+  background: #0b1021ef;
+  box-shadow: 0 6px 25px #04091570;
+  opacity: var(--guide, 1);
+}
+.motion-setting {
   font-size: 13px;
   margin-left: auto;
-  padding: 8px;
-  color: var(--gold);
+  gap: 6px;
+  color: var(--muted);
 }
-.universe[data-still="true"] * {
+.motion-setting select {
+  background: #111828;
+  color: var(--gold);
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+@media (max-width: 760px), (max-aspect-ratio: 10/11) {
+  .start-motion {
+    font-size: 13px;
+    height: 39px;
+    padding-inline: 14px;
+    bottom: 1px;
+  }
+}
+@media (max-width: 365px) {
+  .footer-tools {
+    gap: 4px;
+  }
+  .footer-tools .motion-control {
+    width: 34px;
+    height: 34px;
+  }
+  .motion-setting {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .motion-setting select {
+    padding-inline: 3px;
+  }
+}
+.universe[data-still="true"] *,
+.universe[data-still="true"] *::before,
+.universe[data-still="true"] *::after {
   animation: none !important;
   transition: none !important;
 }
@@ -1178,14 +1256,6 @@ dialog::backdrop {
   }
   .pager > .mono {
     margin-right: 4px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
   }
 }
 
