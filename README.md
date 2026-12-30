@@ -1,22 +1,28 @@
 # Anadi Tripathi · Portfolio
 
-A scroll flown 3D universe where every planet is a project.
-Music and sound effects are synthesized live in the browser.
-The production build is a single HTML file.
+Explore eight projects, two research studies, a little dinosaur, a waving astronaut, and a terminal. The site runs in a single HTML file, including the typefaces, artwork, and existing Web Audio soundtrack.
 
-## Stack
+## Local development
 
-* React 19 and TypeScript
-* Vite 7
-* three.js with React Three Fiber
-* postprocessing
-* Tailwind CSS 4
-* Web Audio API
+Use Node.js 22.12 or newer.
 
-## Run
-
-npm install
+```sh
+npm ci
 npm run dev
-npm run build
+```
 
-Type help in the terminal at the contact stop.
+Run `npm run build` to type-check the app and create `dist/index.html`. Open that file directly or use `npm run preview` to serve it. The production page works offline. External links require an internet connection.
+
+## Controls
+
+- Scroll vertically with a mouse, trackpad, or touch. Drag horizontally to rotate a planet.
+- Use the index, the planet strip, arrow keys, or Home and End to jump. Each destination has its own URL fragment, such as `#matching`.
+- The intro assembles the name from particles. Scroll to fly between planets, then try the astronaut’s wave at Contact. Open the index to pause motion. Reduced motion and browsers without WebGL 2 use stills from the same scenes.
+- Sound starts off. Choose a track from the menu beside the waveform.
+- At Contact, try `help`, `projects`, `astro`, or `fly klar`.
+
+## Maintenance
+
+Edit project descriptions and links in `src/data/projects.ts`. The page layout is in `src/ui/Overlay.tsx`. Native scrolling determines the active section in `src/lib/navigation.ts`. One Three.js canvas follows that section while the others use WebP stills from `src/art/stills`, named after their URL fragments.
+
+Before publishing, test short wheel movements in both directions, swipe over a planet, expand About on a small screen, and check that the terminal can scroll independently. Check a direct link, browser history, and the page with reduced motion enabled.

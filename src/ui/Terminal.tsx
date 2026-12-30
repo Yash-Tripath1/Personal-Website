@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { LINKS, PROJECTS, BUILD_PROJECTS, RESEARCH } from "../data/projects";
+import { LINKS, BUILD_PROJECTS, RESEARCH } from "../data/projects";
 import { emit } from "../lib/bus";
-import { CONTACT, HOME, scrollToStop } from "../lib/state";
+import { PROJECTS, CONTACT, ABOUT, scrollToStop } from "../lib/state";
 
 type Line = { kind: "in" | "out"; text: string; href?: string };
 
@@ -10,12 +10,13 @@ const out = (...t: string[]): Line[] => t.map((text) => ({ kind: "out", text }))
 const SUGGESTIONS = ["help", "projects", "astro", "contact", "music", "fly home"];
 
 export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
-  const [lines, setLines] = useState<Line[]>(() => out("Welcome. Type help to see what you can ask."));
+  const [lines, setLines] = useState<Line[]>(() =>
+    out("Hi, I’m Anadi. Try “projects” to see my work, “astro” to say hello, or “help” for all commands."),
+  );
   const [value, setValue] = useState("");
   const [hist, setHist] = useState<string[]>([]);
   const [hi, setHi] = useState(-1);
   const box = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     box.current?.scrollTo({ top: box.current.scrollHeight });
@@ -33,9 +34,9 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         );
       case "about":
         return out(
-          "Anadi Tripathi, 18, from Lucknow, India.",
-          "Self taught developer. BCA and IIT Madras BS in Data Science.",
-          "I build end to end: a browser engine, an LLM from scratch, desktop and web apps.",
+          "Anadi Tripathi · Lucknow, India",
+          "Self-taught developer and cofounder of Glymph Studio.",
+          "I build developer tools, creative apps, and language models.",
         );
       case "whoami":
         return out("Anadi Tripathi, developer and cofounder of Glymph Studio.");
@@ -51,7 +52,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
             text: `${String(i + 1).padStart(2, "0")}  ${p.name.padEnd(16)} ${p.live ? "live ↗" : "github ↗"}`,
             href: p.live ?? p.repo,
           })),
-          ...out("Click a line to open it. Use the Projects / Research switch to change systems."),
+          ...out("Open a link or type “fly” followed by a project name."),
         ];
       case "skills":
         return out(
@@ -78,34 +79,31 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
       case "email":
         return [{ kind: "out", text: LINKS.email, href: `mailto:${LINKS.email}` }];
       case "github":
-        return [
-          { kind: "out", text: "GitHub profile ↗", href: LINKS.github },
-          ...out(LINKS.githubNote),
-        ];
+        return [{ kind: "out", text: "GitHub profile ↗", href: LINKS.github }, ...out(LINKS.githubNote)];
       case "linkedin":
         return [{ kind: "out", text: "LinkedIn profile ↗", href: LINKS.linkedin }];
       case "glymph":
         return [
-          ...out("Glymph Studio: an indie dev studio shipping tools and apps fast."),
+          ...out("I co-founded Glymph Studio to build creative tools like Memoir and Forge."),
           { kind: "out", text: "Glymph Studio on GitHub ↗", href: LINKS.glymph },
         ];
       case "fly": {
         if (!arg) return out("usage: fly <planet>, for example: fly klar");
-        if (["home", "about", "dino"].includes(arg)) {
-          scrollToStop(HOME);
-          return out("Flying to the home planet 🌍");
+        if (["about", "dino"].includes(arg)) {
+          scrollToStop(ABOUT);
+          return out("Flying to About 🌍");
         }
         if (["contact", "end", "astronaut", "astro"].includes(arg)) {
           scrollToStop(CONTACT);
           return out("Flying to the astronaut 🧑‍🚀");
         }
-        if (["top", "start", "hello"].includes(arg)) {
+        if (["top", "start", "hello", "home"].includes(arg)) {
           scrollToStop(0);
           return out("Heading back to the start ↑");
         }
         const q = arg.replace(/\s+/g, "");
         const i = PROJECTS.findIndex((p) => p.id.includes(q) || p.name.toLowerCase().replace(/\s+/g, "").includes(q));
-        if (i < 0) return out(`No planet called "${arg}". Try the current system’s planet names.`);
+        if (i < 0) return out(`No planet called "${arg}". Type projects or research to list the names.`);
         scrollToStop(i + 1);
         return out(`Flying to ${PROJECTS[i].name} 🚀`);
       }
@@ -119,7 +117,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         emit("astro-wave");
         return out("📡 Incoming transmission: the astronaut waves back. Hello, human!");
       case "dino":
-        return out("RAWR. The little dino lives on the home planet, go say hi.");
+        return out("The dinosaur lives on the About planet. Try “fly dino”.");
       case "meteor":
         emit("meteor");
         return out("Incoming. 🌠");
@@ -142,20 +140,20 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
   };
 
   return (
-    <div
-      className="card glass-solid w-full overflow-hidden rounded-[22px] md:max-w-[640px]"
-      onClick={() => input.current?.focus({ preventScroll: true })}
-    >
+    <div className="card glass-solid w-full overflow-hidden rounded-[22px] md:max-w-[640px]">
       <div className="flex items-center gap-2 border-b border-white/10 bg-black/20 px-4 py-2.5">
         <span className="h-3 w-3 rounded-full bg-[#ff9fb8]" />
         <span className="h-3 w-3 rounded-full bg-[#ffe29a]" />
         <span className="h-3 w-3 rounded-full bg-[#9fe6bd]" />
-        <span className="ml-3 font-mono text-[11px] text-cream/60">anadi@cosmos: ~</span>
+        <span className="ml-3 font-mono text-[11px] text-cream/80">anadi@cosmos: ~</span>
       </div>
 
       <div
         ref={box}
-        className="term-scroll h-[190px] overflow-y-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed text-cream md:h-[250px] md:text-[13px]"
+        role="log"
+        aria-label="Terminal output"
+        tabIndex={0}
+        className="term-scroll terminal-output h-[132px] overflow-y-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed text-cream md:h-[155px] md:text-[13px]"
       >
         {lines.map((l, i) => (
           <div key={i} className={l.kind === "in" ? "text-cream" : "text-cream/90"}>
@@ -186,7 +184,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
       >
         <span className="text-blush">❯</span>
         <input
-          ref={input}
+          aria-label="Terminal command"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
@@ -199,7 +197,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
               }
             } else if (e.key === "ArrowDown") {
               e.preventDefault();
-              const n = hi - 1;
+              const n = Math.max(-1, hi - 1);
               setHi(n);
               setValue(n >= 0 ? hist[n] : "");
             }
@@ -208,7 +206,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
           spellCheck={false}
           autoComplete="off"
           autoCapitalize="off"
-          className="min-w-0 flex-1 bg-transparent text-cream outline-none placeholder:text-cream/30"
+          className="min-w-0 flex-1 bg-transparent text-cream placeholder:text-cream/65"
         />
       </form>
 

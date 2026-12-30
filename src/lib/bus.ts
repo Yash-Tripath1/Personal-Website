@@ -18,7 +18,3 @@ export function toast(text: string, x?: number, y?: number) {
     y: y ?? window.innerHeight / 2,
   });
 }
-
-export function setCursorLabel(label: string) {
-  emit<string>("cursor-label", label);
-}

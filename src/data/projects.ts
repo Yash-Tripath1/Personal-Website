@@ -1,11 +1,13 @@
 export type Project = {
-  id: "matching" | "bendlab" | "surfgambit" | "vynt" | "memoir" | "veyra" | "klar" | "roadsos" | "shakespeare" | "forge";
+  id:
+    "matching" | "bendlab" | "surfgambit" | "vynt" | "memoir" | "veyra" | "klar" | "roadsos" | "shakespeare" | "forge";
   name: string;
   kind: string;
   desc: string;
   hint: string; // what clicking the planet does
   tags: string[];
   live?: string;
+  paper?: string;
   repo: string;
   accent: string; // UI accent colour
   type: number; // shader branch
@@ -18,8 +20,8 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "surfgambit",
     name: "SurfGambit",
-    kind: "Browser engine · Python",
-    desc: "A web browser built from scratch in Python and Tkinter, following browser.engineering. It implements the core rendering pipeline: parse, layout, paint.",
+    kind: "Browser engine",
+    desc: "How does a browser turn HTML into pixels? I built one using only Python’s standard library, from the network connection and CSS parser to the layout engine and renderer.",
     hint: "restart the render pipeline",
     tags: ["Python", "Tkinter", "Rendering"],
     repo: "https://github.com/Yash-Tripath1/SurfGambit",
@@ -32,9 +34,9 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "vynt",
     name: "Vynt",
-    kind: "Y2K photo booth · Desktop and Web",
-    desc: "A local first Y2K photo booth with 8 real time canvas filters, plus photo and video capture. Runs in the browser and ships as a Windows installer. No uploads, no tracking.",
-    hint: "snap a photo",
+    kind: "Photo booth",
+    desc: "A Y2K photo booth for your browser or Windows desktop. Try eight live filters, then save a photo or video. Everything stays on your device.",
+    hint: "trigger the flash",
     tags: ["React", "TypeScript", "Canvas", "Electron"],
     live: "https://yash-tripath1.github.io/Vynt/",
     repo: "https://github.com/Yash-Tripath1/Vynt",
@@ -47,8 +49,8 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "memoir",
     name: "Memoir",
-    kind: "Web app · Glymph Studio",
-    desc: "Turns WhatsApp chat exports (.txt or .zip) into digital scrapbooks, with a custom chat parser and a drag, resize and rotate canvas editor with PNG export.",
+    kind: "Scrapbook editor",
+    desc: "Turn a WhatsApp conversation into a scrapbook. Import a chat, arrange your favourite messages on a canvas, and save the page as a PNG.",
     hint: "pop a chat bubble",
     tags: ["React", "Vite", "Tailwind", "Framer Motion"],
     live: "https://memoirr-sigma.vercel.app",
@@ -62,10 +64,10 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "veyra",
     name: "Veyra",
-    kind: "Generative art · Zero backend",
-    desc: "Type any text and get a deterministic generative aura, hashed into colour, frequency and form. Three pattern modes, AES GCM shareable links, zero backend.",
+    kind: "Generative art",
+    desc: "What colour is a name? Veyra turns text into a pattern of colour and motion. The same words always give you the same result, and you can share it with an encrypted link.",
     hint: "pulse the aura",
-    tags: ["SHA256", "AES GCM", "Canvas", "HTML"],
+    tags: ["SHA-256", "AES-GCM", "Canvas", "HTML"],
     live: "https://veyra-ivory.vercel.app",
     repo: "https://github.com/Yash-Tripath1/Veyra",
     accent: "#cdb8ff",
@@ -77,8 +79,8 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "klar",
     name: "Klar",
-    kind: "Learning app · AI coach",
-    desc: "A calm A1/A2 German learning app with 50 lessons, no streak pressure, and a Klar Coach for conversation practice at your level. der, die and das are colour coded.",
+    kind: "Language learning",
+    desc: "Learn German at your own pace with 50 beginner lessons. Practise with a conversation coach and follow the colour cues for der, die, and das.",
     hint: "say Hallo",
     tags: ["JavaScript", "Web App", "LLM Coach"],
     live: "https://klar-german.vercel.app",
@@ -92,9 +94,9 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "roadsos",
     name: "RoadSOS",
-    kind: "Hackathon · CoERS IIT Madras 2026",
-    desc: "A road safety AI emergency response tool with a Vite and React front end, a Node and Express backend and Groq powered LLM inference. Built for the CoERS IIT Madras Hackathon 2026.",
-    hint: "send an SOS ping",
+    kind: "Road safety",
+    desc: "A road safety prototype for the 2026 CoERS hackathon at IIT Madras. It uses GPS to find nearby trauma centres and sends a map link to emergency contacts by SMS.",
+    hint: "test the beacon",
     tags: ["React", "Node", "Express", "Groq"],
     repo: "https://github.com/Yash-Tripath1/road-sos",
     accent: "#ff9fb8",
@@ -106,10 +108,10 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "shakespeare",
     name: "Shakespeare GPT",
-    kind: "Language model · From scratch",
-    desc: "A GPT style language model built and trained from scratch on about 80,000 lines of Shakespeare. It covers data preparation, training and text generation.",
+    kind: "Language model",
+    desc: "I built a Transformer in PyTorch and trained it on roughly 80,000 lines of Shakespeare. Give it a starting line and it writes the next passage one character at a time.",
     hint: "summon a line of verse",
-    tags: ["Python", "Transformers", "Training"],
+    tags: ["Python", "PyTorch", "Transformers"],
     repo: "https://github.com/Yash-Tripath1/Shakespeare-GPT",
     accent: "#fff0a8",
     type: 6,
@@ -120,11 +122,10 @@ export const BUILD_PROJECTS: Project[] = [
   {
     id: "forge",
     name: "Forge",
-    kind: "Digital brush maker · Glymph Studio",
-    desc: "Turn any image into a configurable digital brush. Stamp and flow engines, with export to GIMP and Krita. Built under Glymph Studio.",
+    kind: "Brush editor",
+    desc: "Paint with the colours of a photograph. Forge can stamp the image along a stroke or smear its colours like wet paint. Export the brush to GIMP or Krita.",
     hint: "stamp the planet",
     tags: ["HTML", "Canvas", "GIMP", "Krita"],
-    live: "https://forge-glymph1.vercel.app",
     repo: "https://github.com/Glymph-Studio/forge",
     accent: "#ffb29e",
     type: 7,
@@ -138,39 +139,40 @@ export const LINKS = {
   orcid: "https://orcid.org/0009-0002-9827-698X",
   email: "tripathiyash382@gmail.com",
   github: "https://github.com/Yash-Tripath1",
-  githubNote: "Yash is my nickname, which is why my GitHub username starts with it.",
+  githubNote: "I go by Yash on GitHub.",
   linkedin: "https://linkedin.com/in/anadi-tripathi-4a33543a6",
   glymph: "https://github.com/glymph-studio",
 };
 
-
-export type SystemId = "projects" | "research";
 export const RESEARCH: Project[] = [
   {
-    id: "matching", name: "Sequential Matching",
-    kind: "Simulation study · Policy evaluation",
-    desc: "Which matching policies work when decisions unfold over time? A study of four policies across 120 fresh seeds and 2,880 episodes. The supplied greedy baseline performed best; clarification mattered more than the alternatives tested.",
+    id: "matching",
+    name: "Sequential Matching",
+    kind: "Policy evaluation",
+    desc: "A matching strategy looked promising in a small trial. When I tested four policies across 2,880 episodes with 120 fresh random seeds, the apparent advantage disappeared.",
+    paper: "https://github.com/Yash-Tripath1/sequential-matching-public-simulator-lab/blob/main/PAPER.pdf",
     hint: "send a signal through the pairings",
     tags: ["Simulation", "Policy evaluation", "Uncertainty"],
     repo: "https://github.com/Yash-Tripath1/sequential-matching-public-simulator-lab",
-    accent: "#b5dcff", type: 8,
+    accent: "#b5dcff",
+    type: 8,
     colors: ["#80bfff", "#b5dcff", "#cdb8ff", "#b6f0d2"],
-    rim: "#b5dcff", rotSpeed: 0.055,
+    rim: "#b5dcff",
+    rotSpeed: 0.055,
   },
   {
-    id: "bendlab", name: "BendLab",
-    kind: "Simulation study · Identifiability",
-    desc: "Can stem-bending behaviour reveal a plant model’s parameters? A mechanistic simulator combines behavioural clustering, parameter-degeneracy analysis and fits to published sunflower data. Similar behaviour need not imply similar underlying parameters.",
-    hint: "strengthen the stems’ light response",
+    id: "bendlab",
+    name: "BendLab",
+    kind: "Plant modelling",
+    desc: "Can you infer how a plant grows from the way its stem bends? I compared simulations with published sunflower data and found that different parameters can produce nearly identical curves.",
+    paper: "https://yash-tripath1.github.io/Bendlab/research-paper.html",
+    hint: "bend the stems towards the light",
     tags: ["Mechanistic models", "Clustering", "Inverse problems"],
     repo: "https://github.com/Yash-Tripath1/Bendlab",
-    accent: "#b6f0d2", type: 9,
+    accent: "#b6f0d2",
+    type: 9,
     colors: ["#b6f0d2", "#7ebcab", "#fff0a8", "#cdb8ff"],
-    rim: "#b6f0d2", rotSpeed: 0.04,
+    rim: "#b6f0d2",
+    rotSpeed: 0.04,
   },
 ];
-// Live bindings keep camera, HUD, terminal and scroll bounds in the same system.
-export let PROJECTS = BUILD_PROJECTS;
-export function selectSystem(system: SystemId) {
-  PROJECTS = system === "research" ? RESEARCH : BUILD_PROJECTS;
-}

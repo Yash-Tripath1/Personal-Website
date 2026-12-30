@@ -1,47 +1,181 @@
-import { Canvas } from "@react-three/fiber";
-import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
-import { BlendFunction } from "postprocessing";
-import { PROJECTS } from "../data/projects";
-import { FOV } from "../lib/layout";
-import { CameraRig } from "./CameraRig";
+import { Component, Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { CONTACT, ABOUT, PROJECTS, state } from "../lib/state";
+import { emit } from "../lib/bus";
 import { ContactAstronaut } from "./Astronaut";
 import { HomePlanet, Meteors } from "./Home";
-import { NameParticles } from "./NameParticles";
 import { Planet } from "./Planet";
-import { Nebula, Stars } from "./Space";
+import { Saturn } from "./Saturn";
+import weatherUrl from "../art/weather.webp";
 
-export default function Scene({ mobile, system }: { mobile: boolean; system: string }) {
+function Model({ index, ready }: { index: number; ready: () => void }) {
+  const group = useRef<THREE.Group>(null!);
+  const weather = useLoader(THREE.TextureLoader, weatherUrl);
+  weather.wrapS = THREE.RepeatWrapping;
+  const { width, height } = useThree((s) => s.viewport);
+  const scale = index === 0 ? Math.min(width / 3.78, height / 2.52) : Math.min(width / 9.35, height / 7.4);
+  useEffect(() => {
+    // Show the matching still until the new world has actually drawn.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(ready);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+  useFrame(({ clock, pointer }, dt) => {
+    const k = Math.min(0.06, dt);
+    state.spin += state.velocity * k;
+    state.velocity *= Math.exp(-k * 3.8);
+    state.tilt *= Math.exp(-k * 2.7);
+    const pass = state.approach;
+    group.current.rotation.set(-pass * 0.24, pass * 0.62, pass * 0.09);
+    const p = group.current.position;
+    const damp = 1 - Math.exp(-k * 3.2);
+    p.x += ((state.isTouch ? 0 : pointer.x) * width * 0.012 - p.x) * damp;
+    p.y +=
+      ((state.isTouch ? 0 : pointer.y) * height * 0.012 + Math.sin(clock.elapsedTime * 0.49) * height * 0.009 - p.y) *
+      damp;
+  }, -1);
   return (
-    <Canvas
-      flat
-      dpr={mobile ? [1, 1.5] : [1, 1.75]}
-      camera={{ fov: FOV, near: 0.1, far: 700, position: [0, 0, 52] }}
-      gl={{ antialias: false, powerPreference: "high-performance" }}
-      style={{ touchAction: "pan-y" }}
-    >
-      <color attach="background" args={["#1c1636"]} />
-      <ambientLight intensity={1.2} color="#ffe9f5" />
-      <directionalLight position={[-4, 5, 8]} intensity={2} color="#fff4ea" />
+    <group ref={group} scale={scale}>
+      {index === 0 ? (
+        <Saturn weather={weather} />
+      ) : index === ABOUT ? (
+        <HomePlanet weather={weather} />
+      ) : index === CONTACT ? (
+        <ContactAstronaut />
+      ) : (
+        <Planet key={index} weather={weather} index={index} project={PROJECTS[index - 1]} />
+      )}
+    </group>
+  );
+}
 
-      <Stars count={mobile ? 2600 : 5500} />
-      <Nebula count={mobile ? 12 : 18} />
-      <CameraRig />
-      <NameParticles mobile={mobile} />
+class CanvasBoundary extends Component<{ children: ReactNode; fail: () => void }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.fail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
-      <group key={system}>
-      {PROJECTS.map((p, i) => (
-        <Planet key={p.id} index={i + 1} project={p} />
-      ))}
-      <HomePlanet />
-      <ContactAstronaut />
-      <Meteors />
-      </group>
+export default function Scene({ index }: { index: number }) {
+  const [failed, fail] = useState(false);
+  const [enabled, enable] = useState(false);
+  // Check support before React Three Fiber starts its asynchronous renderer.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const probe = document.createElement("canvas").getContext("webgl2");
+      enable(!!probe);
+      probe?.getExtension("WEBGL_lose_context")?.loseContext();
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const [rendered, setRendered] = useState(-1);
+  const ready = rendered === index;
+  const [hidden, setHidden] = useState(document.hidden);
+  const start = useRef<{ x: number; y: number; time: number; id: number } | null>(null);
+  const loaded = useCallback(() => setRendered(index), [index]);
+  useEffect(() => {
+    const change = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
+  const live = enabled && !failed;
 
-      <EffectComposer multisampling={mobile ? 0 : 4}>
-        <Bloom intensity={mobile ? 0.6 : 0.8} luminanceThreshold={0.82} luminanceSmoothing={0.25} mipmapBlur />
-        <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.4} />
-        <Vignette eskil={false} offset={0.25} darkness={0.75} />
-      </EffectComposer>
-    </Canvas>
+  const verb = state.isTouch ? "Tap" : "Click";
+  const hint =
+    index === 0
+      ? "Drag to rotate"
+      : index === ABOUT
+        ? verb + " the dinosaur"
+        : index === CONTACT
+          ? verb + " to wave"
+          : verb + " to " + PROJECTS[index - 1].hint;
+  return (
+    <div className="stage" data-ready={live && ready}>
+      <div
+        aria-hidden="true"
+        className={"art " + (live ? "interactive" : "")}
+        onPointerDownCapture={(e) => {
+          if (!live || !e.isPrimary) return;
+          start.current = { x: e.clientX, y: e.clientY, time: e.timeStamp, id: e.pointerId };
+          state.velocity = 0;
+          state.dragged = false;
+        }}
+        onPointerMoveCapture={(e) => {
+          const a = start.current;
+          if (!a || a.id !== e.pointerId || !e.buttons) return;
+          const dx = e.clientX - a.x,
+            dy = e.clientY - a.y;
+          if (!state.dragged && Math.abs(dx) < 5) return;
+          if (!state.dragged && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) return;
+          state.dragged = true;
+          state.spin += dx * 0.011;
+          if (e.pointerType !== "touch") state.tilt = Math.max(-0.16, Math.min(0.22, state.tilt + dy * 0.004));
+          state.velocity = Math.max(-4, Math.min(4, (dx * 7) / Math.max(8, e.timeStamp - a.time)));
+          start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, time: e.timeStamp };
+        }}
+        onPointerCancel={() => {
+          start.current = null;
+        }}
+        onPointerLeave={() => {
+          start.current = null;
+        }}
+        onPointerUp={() => {
+          start.current = null;
+        }}
+        onClick={() => {
+          if (live && !state.dragged && !index) emit("meteor");
+        }}
+      >
+        {live && (
+          <CanvasBoundary fail={() => fail(true)}>
+            <Canvas
+              resize={{ scroll: false, debounce: 0, offsetSize: true }}
+              flat
+              orthographic
+              camera={{ zoom: 100, position: [0, 0, 12], near: 0.01, far: 80 }}
+              frameloop={hidden ? "never" : "always"}
+              dpr={[1, state.isTouch ? 1.35 : 1.5]}
+              gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
+              onCreated={({ gl }) =>
+                gl.domElement.addEventListener("webglcontextlost", () => fail(true), { once: true })
+              }
+            >
+              <ambientLight intensity={1.12} color="#e2e0ff" />
+              <directionalLight position={[-5, 7, 5]} intensity={2.2} color="#fff4df" />
+              <Suspense fallback={null}>
+                <Model index={index} ready={loaded} />
+              </Suspense>
+              <Meteors />
+            </Canvas>
+          </CanvasBoundary>
+        )}
+      </div>
+      {live && ready && (
+        <button
+          type="button"
+          className="hint mono"
+          aria-label={index === 0 ? "Drag to rotate or activate for a meteor shower" : hint}
+          onClick={() => {
+            emit(
+              index === 0 ? "meteor" : index === ABOUT ? "roar" : index === CONTACT ? "astro-wave" : "activate-planet",
+            );
+          }}
+        >
+          <svg viewBox="0 0 28 20" width="26" fill="none" stroke="currentColor" aria-hidden="true">
+            <path d="M8 6C-5 9 3 15 14 15s19-6 6-9M17 12l-3 3 3 3" />
+            <circle cx="14" cy="7" r="4.6" />
+          </svg>
+          {hint}
+        </button>
+      )}
+    </div>
   );
 }

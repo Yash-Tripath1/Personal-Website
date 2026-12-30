@@ -22,14 +22,16 @@ export function Toasts() {
   );
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden">
+    <div role="status" className="pointer-events-none fixed inset-0 z-[60] overflow-hidden">
       {items.map((t) => (
         <div
           key={t.id}
-          className="absolute whitespace-nowrap rounded-full border border-white/25 bg-[#241b46]/80 px-4 py-2 font-display text-[15px] italic text-cream shadow-[0_10px_40px_-10px_rgba(0,0,0,0.6)] backdrop-blur-md"
+          className="absolute text-center w-max max-w-[min(320px,90vw)] rounded-2xl border border-white/25 bg-[#0c1225]/95 px-4 py-2 font-display text-[15px] italic text-cream shadow-[0_10px_40px_-10px_rgba(0,0,0,0.6)] backdrop-blur-md"
           style={{
-            left: Math.min(Math.max(t.x, 120), window.innerWidth - 120),
-            top: t.y,
+            left:
+              window.innerWidth < 380 ? window.innerWidth / 2 : Math.min(Math.max(t.x, 175), window.innerWidth - 175),
+            top: Math.max(80, t.y),
+            transform: "translate(-50%, -50%)",
             animation: `floatUp ${TOAST_MS}ms cubic-bezier(.2,.7,.2,1) forwards`,
           }}
         >

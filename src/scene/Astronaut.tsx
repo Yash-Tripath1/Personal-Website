@@ -1,387 +1,336 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import * as THREE from "three";
-import { CONTACT, IS_MOBILE, state } from "../lib/state";
-import { cameraDistance, stopPos, visibleHeight } from "../lib/layout";
-import { on, setCursorLabel, toast } from "../lib/bus";
+import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { on, toast } from "../lib/bus";
 import { sfx } from "../lib/audio";
-import { codeTexture } from "./textures";
+import { state } from "../lib/state";
 
-/*
-  The astronaut floats at the Contact stop, typing on a laptop and sending messages out into space.
-  - Every few seconds it stops typing and waves at you.
-  - Click or tap it: a zero gravity backflip, a big wave and a burst of envelopes.
-  - The terminal command `astro` triggers the same thing.
-  Built from simple low poly shapes so it matches the dino on the home planet.
-*/
+type XYZ = [number, number, number];
+const white = 0xe0e3e6,
+  fabric = 0xd1d3d5,
+  slate = 0x384254,
+  gray = 0x848b91,
+  black = 0x151824,
+  red = 0xaf3022,
+  gold = 0xc09452;
+const pi = Math.PI;
+const { sin, cos } = Math;
 
-const SUIT = "#ece6fb";
-const SUIT_SHADE = "#cfc5ee";
-const VISOR = "#40307a";
-const MINT = "#9fe6bd";
-const PINK = "#ff9fb8";
-const PEACH = "#ffb29e";
-const LILAC = "#cdb8ff";
+// Batch rigid components by joint, including the many seams and fasteners.
+class Parts {
+  pieces: T.BufferGeometry[] = [];
+  add(geo: T.BufferGeometry, at: XYZ, color: number, rotation: XYZ = [0, 0, 0]) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const c = new T.Color(color);
+    const n = g.getAttribute("position").count;
+    const colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
+    g.setAttribute("color", new T.BufferAttribute(colors, 3));
+    g.deleteAttribute("uv");
+    g.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(...rotation)));
+    g.translate(...at);
+    this.pieces.push(g);
+  }
+  box(at: XYZ, size: XYZ, color = white, r = 0.018, rotation?: XYZ) {
+    this.add(new RoundedBoxGeometry(...size, 1, r), at, color, rotation);
+  }
+  ball(at: XYZ, size: XYZ, color = white, rotation?: XYZ) {
+    this.add(new T.SphereGeometry(1, 24, 14).scale(...size), at, color, rotation);
+  }
+  ring(at: XYZ, r: number, h: number, color: number, rotation?: XYZ) {
+    this.add(new T.CylinderGeometry(r, r, h, 32), at, color, rotation);
+  }
+  hose(path: XYZ[], r: number, color: number) {
+    const curve = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
+    this.add(new T.TubeGeometry(curve, 56, r, 10, false), [0, 0, 0], color);
+  }
+  // Undulating seams, a soft bulge between cuffs and shallow diagonal folds.
+  cloth(at: XYZ, length: number, top: number, bottom: number, phase = 0, depth = 1) {
+    const rows = 44,
+      sides = 28;
+    const points: number[] = [],
+      idx: number[] = [],
+      dye: number[] = [];
+    const base = new T.Color(fabric);
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows;
+      for (let i = 0; i < sides; i++) {
+        const a = (i * 2 * pi) / sides;
+        const fold = t * 42 + phase + 1.35 * sin(2 * a + t * 5) + 0.92 * cos(a - 3 * t);
+        const ridge = 0.055 * sin(fold) + 0.03 * cos(fold * 1.86) + 0.024 * sin(6 * a + 13 * t);
+        const r = T.MathUtils.lerp(top, bottom, t) * (1 + sin(pi * t) * (0.104 + ridge));
+        points.push(cos(a) * r, -t * length, sin(a) * r * depth);
+        const ao = 0.73 + 0.27 * Math.pow(sin(pi * t), 0.36) + ridge * 1.1;
+        dye.push(base.r * ao, base.g * ao, base.b * ao);
+        const k = j * sides + i,
+          b = j * sides + ((i + 1) % sides);
+        if (j < rows) idx.push(k, b, k + sides, b, b + sides, k + sides);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(dye, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    g.translate(...at);
+    this.pieces.push(g.toNonIndexed());
+  }
+  build() {
+    const mesh = new T.Mesh(
+      mergeGeometries(this.pieces),
+      new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 }),
+    );
+    this.pieces = [];
+    return mesh;
+  }
+}
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const appearFor = (d: number) => {
-  const k = clamp((2.3 - d) / 0.9, 0, 1);
-  return k * k * (3 - 2 * k);
-};
-const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
-
-// half width of the whole scene (orbiting envelopes included), in world units
-const HALF_EXTENT = 2.9;
-const CLICK_COOLDOWN_MS = 2600;
-
-const MAIL = ["#fff4ea", "#ffc2d9", "#b6f0d2", "#cdb8ff", "#b5dcff"];
-const LINES = [
-  "Houston, we have a message 📡",
-  "Hello, human! 👋",
-  "typing… hello, world ✨",
-  "Want to build something together? 🚀",
-  "Sending good vibes at light speed 💌",
-];
-
-function Envelope({ color }: { color: string }) {
-  const flap = useMemo(() => new THREE.Color(color).multiplyScalar(0.8), [color]);
-  return (
-    <group scale={1.3}>
-      <mesh>
-        <boxGeometry args={[0.5, 0.34, 0.04]} />
-        <meshBasicMaterial color={color} />
-      </mesh>
-      {/* the flap is a flattened triangle pointing down from the top edge */}
-      <mesh position={[0, 0.1065, 0.025]} rotation={[0, 0, -Math.PI / 2]} scale={[1, 2.27, 1]}>
-        <circleGeometry args={[0.127, 3]} />
-        <meshBasicMaterial color={flap} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
+function helmet() {
+  const p = new Parts();
+  p.ball([0, 0, 0], [0.646, 0.646, 0.62]);
+  p.box([0, 0.581, -0.02], [0.79, 0.15, 0.47], fabric, 0.065);
+  for (const s of [-1, 1]) {
+    p.box([s * 0.552, 0.144, 0], [0.214, 0.54, 0.52], fabric, 0.075);
+    p.box([s * 0.564, 0.305, 0.245], [0.195, 0.227, 0.128], slate, 0.05);
+    p.ring([s * 0.564, 0.304, 0.32], 0.078, 0.065, gray, [pi / 2, 0, 0]);
+    p.ring([s * 0.564, 0.304, 0.358], 0.056, 0.014, 0xffefc4, [pi / 2, 0, 0]);
+    p.ring([s * 0.643, -0.062, 0.015], 0.158, 0.059, gray, [0, 0, pi / 2]);
+    p.ring([s * 0.68, -0.062, 0.015], 0.126, 0.027, white, [0, 0, pi / 2]);
+  }
+  p.ball([0, -0.035, 0.183], [0.628, 0.585, 0.506], slate);
+  p.ball([0, -0.04, 0.207], [0.612, 0.56, 0.506], gold);
+  p.ball([0, -0.04, 0.229], [0.598, 0.538, 0.5], black);
+  const head = p.build();
+  // View-dependent gold coating reflecting a bright horizon and a far sun.
+  const visor = new T.Mesh(
+    new T.SphereGeometry(1, 64, 40),
+    new T.ShaderMaterial({
+      vertexShader: `varying vec3 vN;void main(){vN=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying vec3 vN;
+ void main(){
+   vec3 n=normalize(vN);
+   vec3 r=reflect(vec3(0.,0.,-1.),n);
+   float line=r.y+.07+r.x*.21+.16*r.x*r.x;
+   float sun=max(0.,dot(r,normalize(vec3(-.81,.45,.55))));
+   float rim=1.-max(.0,n.z);
+   vec3 c=mix(vec3(.24,.082,.021),vec3(.066,.033,.026),smoothstep(-.4,.48,line));
+   c+=vec3(.83,.37,.087)*exp(-abs(line)*4.);
+   c+=vec3(.82,.79,.57)*exp(-abs(line)*74.);
+   c+=vec3(.8,.56,.29)*(pow(sun,9.)+.9*pow(sun,110.));
+   c+=vec3(.78,.55,.24)*pow(rim,2.);
+   c+=vec3(.21,.25,.46)*smoothstep(.0,.83,r.x)*smoothstep(.2,.97,r.y);
+   gl_FragColor=vec4(c,1.);
+ }`,
+    }),
   );
+  visor.position.set(0, -0.041, 0.255);
+  visor.scale.set(0.583, 0.516, 0.508);
+  head.add(visor);
+  return head;
+}
+function torso() {
+  const p = new Parts();
+  // Life support pack, insulation cover, antenna and service panel.
+  p.box([0, 0.68, -0.61], [1.51, 2.16, 0.76], white, 0.11);
+  p.box([0, 0.73, -0.986], [1.31, 1.98, 0.105], fabric, 0.05);
+  p.box([0, 1.93, -0.6], [1.42, 0.44, 0.71], fabric, 0.084);
+  for (const y of [1.7, 1.78, -0.16]) p.box([0, y, -0.62], [1.53, 0.049, 0.76], gray);
+  p.ring([0.61, 2.35, -0.57], 0.019, 0.75, slate);
+  p.ring([0.61, 2.731, -0.57], 0.03, 0.065, white);
+  p.cloth([0, 1.37, 0], 1.62, 0.684, 0.541, 2, 0.68);
+  p.box([0, 1.05, 0], [1.28, 1.18, 0.92], white, 0.28);
+  p.ball([0, -0.1, 0], [0.66, 0.43, 0.46], fabric);
+  for (const [y, r, h, color] of [
+    [1.55, 0.56, 0.11, fabric],
+    [1.64, 0.53, 0.074, slate],
+    [1.7, 0.535, 0.055, gray],
+    [1.76, 0.496, 0.071, black],
+  ]) {
+    p.ring([0, y, 0], r, h, color);
+  }
+  for (const s of [-1, 1]) {
+    p.box([s * 0.465, 1.17, 0.409], [0.137, 0.83, 0.128], gray, 0.02, [0, 0, -s * 0.27]);
+    p.box([s * 0.465, 1.17, 0.431], [0.112, 0.8, 0.126], fabric, 0.018, [0, 0, -s * 0.27]);
+    p.box([s * 0.691, 0.7, -0.65], [0.18, 1.24, 0.6], fabric, 0.07);
+    for (let i = 0; i < 5; i++) p.box([s * 0.784, 1.12 - i * 0.079, -0.64], [0.012, 0.033, 0.39], slate);
+    p.box([s * 0.482, 0.115, 0.318], [0.294, 0.35, 0.25], white, 0.055);
+    for (let j = 0; j < 2; j++) {
+      const x = s * (0.19 + 0.246 * j),
+        y = 0.173 + 0.078 * j;
+      p.ring([x, y, 0.477], 0.122, 0.113, slate, [pi / 2, 0, 0]);
+      p.ring([x, y, 0.547], 0.094, 0.06, j ? gray : s > 0 ? red : 0x3464a1, [pi / 2, 0, 0]);
+      p.ring([x, y, 0.589], 0.063, 0.058, black, [pi / 2, 0, 0]);
+    }
+    p.hose(
+      [
+        [s * 0.44, 0.25, 0.6],
+        [s * 0.52, 0.04, 0.659],
+        [s * 0.74, -0.078, 0.37],
+        [s * 0.82, 0.04, -0.2],
+        [s * 0.65, 0.44, -0.48],
+      ],
+      0.053,
+      gray,
+    );
+    p.hose(
+      [
+        [s * 0.19, 0.16, 0.61],
+        [s * 0.236, -0.13, 0.62],
+        [s * 0.56, -0.26, 0.42],
+        [s * 0.76, -0.114, -0.063],
+        [s * 0.667, 0.22, -0.51],
+      ],
+      0.044,
+      white,
+    );
+  }
+  p.box([0, 0.974, 0.48], [1.01, 0.61, 0.29], slate, 0.067);
+  p.box([0, 0.994, 0.539], [0.96, 0.588, 0.34], fabric, 0.05);
+  p.box([0, 1.263, 0.551], [0.802, 0.105, 0.316], slate, 0.027);
+  p.box([0, 1.112, 0.716], [0.777, 0.172, 0.037], slate);
+  for (let i = 0; i < 6; i++)
+    p.box([-0.285 + i * 0.112, 1.115, 0.737], [0.07, 0.044, 0.016], i === 5 ? 0x93fdcc : gray);
+  for (const s of [-1, 1]) {
+    p.ring([s * 0.285, 0.861, 0.724], 0.092, 0.064, gray, [pi / 2, 0, 0]);
+    p.ring([s * 0.285, 0.861, 0.767], 0.067, 0.061, black, [pi / 2, 0, 0]);
+    p.box([s * 0.285, 0.861, 0.805], [0.094, 0.033, 0.02], white, 0.005, [0, 0, s * 0.6]);
+  }
+  for (let j = 0; j < 3; j++) p.box([0, 0.815 + j * 0.052, 0.72], [0.218, 0.021, 0.019], slate);
+  return p.build();
+}
+function arm(side: number) {
+  const u = new Parts();
+  u.ball([0, 0, 0], [0.324, 0.341, 0.32], fabric);
+  u.cloth([0, -0.065, 0], 0.835, 0.289, 0.218, side);
+  u.ring([0, -0.16, 0], 0.307, 0.085, gray);
+  u.ring([0, -0.297, 0], 0.314, 0.101, red);
+  u.box([0, -0.526, 0.259], [0.242, 0.212, 0.036], white);
+  u.box([0, -0.519, 0.282], [0.183, 0.132, 0.026], 0x284062);
+  u.ball([0, -0.517, 0.3], [0.055, 0.055, 0.014], 0x8ccff0);
+  u.ring([0, -0.824, 0], 0.231, 0.081, slate);
+  const fore = new Parts();
+  fore.ball([0, 0, 0], [0.227, 0.237, 0.237], gray);
+  fore.cloth([0, 0.015, 0], 0.724, 0.224, 0.168, side + 1);
+  fore.ring([0, -0.618, 0], 0.206, 0.091, red);
+  fore.ring([0, -0.694, 0], 0.195, 0.069, black);
+  fore.ring([0, -0.746, 0], 0.19, 0.055, gray);
+  const glove = new Parts();
+  glove.ball([0, -0.16, 0], [0.162, 0.235, 0.137], fabric);
+  glove.ball([-side * 0.155, -0.227, 0.076], [0.073, 0.145, 0.072], white, [0, 0, -side * 0.61]);
+  for (let j = 0; j < 4; j++) {
+    const x = side * (j - 1.5) * 0.079,
+      y = -0.348 + 0.035 * Math.abs(j - 1);
+    glove.ball([x, y, 0.013], [0.046, 0.142, 0.061], white, [-0.24, 0, x * 0.99]);
+    glove.ball([x * 1.13, y - 0.102, 0.049], [0.044, 0.075, 0.055], slate, [-0.47, 0, x * 0.99]);
+  }
+  const shoulder = u.build(),
+    elbow = fore.build(),
+    hand = glove.build();
+  shoulder.add(elbow);
+  elbow.position.y = -0.858;
+  elbow.add(hand);
+  hand.position.y = -0.735;
+  return { shoulder, elbow, hand };
+}
+function leg(side: number) {
+  const thigh = new Parts(),
+    calf = new Parts();
+  thigh.ball([0, 0, 0], [0.334, 0.297, 0.32], fabric);
+  thigh.cloth([0, -0.02, 0], 1.15, 0.344, 0.273, side + 3);
+  thigh.box([0, -0.572, 0.284], [0.463, 0.571, 0.168], fabric, 0.075);
+  thigh.box([0, -0.416, 0.354], [0.472, 0.192, 0.095], white, 0.042);
+  thigh.box([0, -0.476, 0.411], [0.11, 0.153, 0.042], gray);
+  thigh.ring([0, -1.07, 0], 0.295, 0.095, gray);
+  calf.ball([0, 0, 0], [0.301, 0.304, 0.31], fabric);
+  calf.cloth([0, 0, 0], 1.063, 0.278, 0.241, side + 6);
+  calf.ring([0, -0.315, 0], 0.314, 0.107, red);
+  calf.ring([0, -0.895, 0], 0.276, 0.078, gray);
+  calf.box([0, -1.155, 0.088], [0.57, 0.531, 0.756], gray, 0.126);
+  calf.box([0, -1.226, 0.215], [0.587, 0.377, 1.003], fabric, 0.121);
+  calf.box([0, -1.412, 0.215], [0.604, 0.117, 1.049], slate, 0.045);
+  for (let i = 0; i < 9; i++) calf.box([0, -1.482, -0.211 + i * 0.102], [0.51, 0.048, 0.063], black);
+  const hip = thigh.build(),
+    knee = calf.build();
+  hip.add(knee);
+  knee.position.y = -1.11;
+  return { hip, knee };
+}
+function buildSuit() {
+  const body = torso(),
+    head = helmet();
+  head.position.y = 2.189;
+  body.add(head);
+  const limbs = [-1, 1].map((side) => {
+    const { shoulder, elbow, hand } = arm(side);
+    const { hip, knee } = leg(side);
+    shoulder.position.set(side * 0.75, 1.288, -0.006);
+    hip.position.set(side * 0.348, -0.212, 0);
+    body.add(hip, shoulder);
+    return { side, hip, knee, shoulder, elbow, hand };
+  });
+  return { body, head, limbs };
 }
 
 export function ContactAstronaut() {
-  const [x, y, z] = stopPos(CONTACT);
-  const root = useRef<THREE.Group>(null!);
-  const body = useRef<THREE.Group>(null!);
-  const head = useRef<THREE.Group>(null!);
-  const mail = useRef<THREE.Group[]>([]);
-  const arms = useRef<THREE.Group[]>([]);
-  const fores = useRef<THREE.Group[]>([]);
-  const thighs = useRef<THREE.Group[]>([]);
-  const shins = useRef<THREE.Group[]>([]);
-  const lights = useRef<THREE.Mesh[]>([]);
-  const rings = useRef<THREE.Mesh[]>([]);
-  const tip = useRef<THREE.Mesh>(null!);
-  const eyes = useRef<THREE.Mesh[]>([]);
-  const smile = useRef<THREE.Mesh>(null!);
-
-  const waveT = useRef(0); // seconds of waving left
-  const wv = useRef(0); // smoothed 0..1 wave amount
-  const flip = useRef(0); // 1 -> 0 while a backflip is running
-  const burst = useRef(0); // envelopes fly outwards
-  const idle = useRef(3.5);
-  const lastClick = useRef(-1e9);
-  const screen = useMemo(() => codeTexture(), []);
-
-  const trigger = () => {
-    waveT.current = 2.8;
-    flip.current = 1;
-    burst.current = 1;
+  const { body, head, limbs } = useMemo(buildSuit, []);
+  const root = useRef<T.Group>(null!);
+  const start = useRef(-10);
+  function wave() {
+    const now = performance.now() / 1000;
+    if (now - start.current < 1.2) return;
+    start.current = now;
     sfx("wave");
-  };
-
-  useEffect(() => on("astro-wave", trigger), []);
-
-  useFrame((s, dtRaw) => {
-    const dt = Math.min(dtRaw, 0.05);
-    const d = Math.abs(state.current - CONTACT);
-    root.current.visible = d < 2.3;
-    if (d >= 2.3) return;
-    const t = s.clock.elapsedTime;
-
-    // ---- fit into the free space beside the terminal (or above it on phones) ----
-    const w = s.size.width;
-    const h = s.size.height;
-    const aspect = w / h;
-    const D = cameraDistance(CONTACT, aspect);
-    let fit: number;
-    if (aspect >= 1) {
-      const ppu = h / visibleHeight(D);
-      const cardLeft = w * 0.95 - Math.min(640, w * 0.9);
-      const centre = cardLeft / 2;
-      const room = Math.max(0, Math.min(centre - 14, cardLeft - 24 - centre));
-      fit = clamp(room / (HALF_EXTENT * ppu), 0.45, 1.15);
-    } else {
-      const W = visibleHeight(D) * aspect;
-      fit = clamp((W * 0.92) / (2 * HALF_EXTENT), 0.5, 1.2);
+    toast("Hello from orbit!");
+  }
+  useEffect(() => on("astro-wave", wave), []);
+  useEffect(
+    () => () =>
+      body.traverse((o) => {
+        if (o instanceof T.Mesh) {
+          o.geometry.dispose();
+          o.material.dispose();
+        }
+      }),
+    [body],
+  );
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const elapsed = performance.now() / 1000 - start.current;
+    const lift = T.MathUtils.smoothstep(elapsed, 0, 0.51) * (1 - T.MathUtils.smoothstep(elapsed, 2.2, 2.94));
+    root.current.rotation.set(
+      0.022 + state.tilt + 0.08 * sin(t * 0.66),
+      -0.53 + state.spin + 0.2 * sin(t * 0.36),
+      0.345 + 0.097 * sin(t * 0.72),
+      "ZXY",
+    );
+    root.current.position.y = 0.19 * sin(0.96 * t);
+    head.rotation.set(-0.03 + 0.083 * cos(t), 0.17 + 0.138 * sin(0.8 * t) + 0.26 * lift, 0);
+    for (const { side, hip, knee, shoulder, elbow, hand } of limbs) {
+      const up = side > 0 ? lift : 0;
+      const bend = 0.77 + side * 0.29 + 0.086 * sin(t * 0.67);
+      hip.rotation.set(-bend, side * 0.108, side * 0.131);
+      knee.rotation.x = bend * 1.38 + 0.14;
+      shoulder.rotation.set(-0.25 + 0.066 * sin(t), 0, side * (0.47 + 0.087 * cos(t * 0.86) + up * 0.86));
+      elbow.rotation.set(-0.69 - 0.129 * sin(t) + 0.59 * up, 0, side * (0.015 + up * (1.56 + 0.12 * sin(elapsed * 8))));
+      hand.rotation.set(-0.17, side * 0.2, side * (0.041 + up * (0.21 + 0.36 * sin(elapsed * 8))));
     }
-    root.current.scale.setScalar(Math.max(appearFor(d), 0.0001) * fit);
-    root.current.position.y = y + Math.sin(t * 0.6) * 0.18;
-
-    // ---- what is the astronaut doing? ----
-    if (d < 0.5) {
-      idle.current -= dt;
-      if (idle.current <= 0) {
-        waveT.current = 2.2;
-        idle.current = 7 + Math.random() * 4;
-      }
-    }
-    waveT.current = Math.max(0, waveT.current - dt);
-    wv.current += ((waveT.current > 0 ? 1 : 0) - wv.current) * Math.min(1, dt * 6);
-    const wave = wv.current;
-
-    let flipAng = 0;
-    if (flip.current > 0) {
-      flip.current = Math.max(0, flip.current - dt / 1.4);
-      if (flip.current > 0) flipAng = easeInOut(1 - flip.current) * Math.PI * 2;
-    }
-    burst.current = Math.max(0, burst.current - dt * 0.55);
-    const bst = easeInOut(burst.current);
-
-    // drifting in zero g, turned towards the terminal
-    body.current.rotation.set(Math.sin(t * 0.45) * 0.06 - flipAng, 0.85 + Math.sin(t * 0.35) * 0.15, Math.sin(t * 0.5) * 0.07);
-
-    // head looks at the viewer, more so when waving
-    head.current.rotation.set(0.08 + Math.sin(t * 0.7) * 0.03, lerp(-0.45, -0.85, wave) + Math.sin(t * 0.8) * 0.07, 0);
-
-    // arms: typing, or waving with the right arm
-    const tapA = Math.sin(t * 12) * 0.05;
-    const tapB = Math.sin(t * 12 + 2.1) * 0.05;
-    arms.current[0]?.rotation.set(lerp(-0.5 + tapA, 0, wave), 0, lerp(-0.16, 2.6, wave));
-    fores.current[0]?.rotation.set(lerp(-0.7 + tapA * 2, 0, wave), 0, wave * Math.sin(t * 11) * 0.6);
-    arms.current[1]?.rotation.set(-0.5 + tapB, 0, 0.16);
-    fores.current[1]?.rotation.set(-0.7 + tapB * 2, 0, 0);
-
-    // legs dangle and sway
-    thighs.current.forEach((g, i) => g && g.rotation.set(-1.15 + Math.sin(t * 0.9 + i * 1.7) * 0.05, 0, 0));
-    shins.current.forEach((g, i) => g && g.rotation.set(1.0 + Math.sin(t * 1.1 + i * 2.3) * 0.12, 0, 0));
-
-    // chest lights, antenna and signal rings
-    lights.current.forEach((m, i) => m && m.scale.setScalar(0.8 + Math.max(0, Math.sin(t * 3 + i * 1.3)) * 0.5));
-    tip.current.scale.setScalar(1 + (Math.sin(t * 4) > 0.55 ? 0.6 : 0) + bst * 0.5);
-    rings.current.forEach((m, i) => {
-      if (!m) return;
-      const p = (t * 0.6 + i * 0.5) % 1;
-      m.scale.setScalar(0.25 + p * 2.4);
-      (m.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.75;
-    });
-
-    // face: blink now and then, grin when waving
-    const blink = t % 4.3 < 0.13 ? 0.15 : 1;
-    eyes.current.forEach((m) => m && m.scale.set(1, blink, 1));
-    smile.current.scale.set(1 + wave * 0.4, 1 + wave * 0.7, 1);
-
-    // envelopes orbit; a click flings them outwards for a moment
-    mail.current.forEach((g, i) => {
-      if (!g) return;
-      const a = t * 0.35 * (1 + bst * 3) + (i * Math.PI * 2) / MAIL.length;
-      const r = 2.45 + bst * 1.2;
-      g.position.set(Math.cos(a) * r, Math.sin(a * 2 + i) * 0.45 + 0.35, Math.sin(a) * r * 0.55);
-      g.rotation.set(0.1, Math.sin(a) * 0.4, Math.sin(a * 2) * 0.25);
-    });
   });
-
-  const onClick = (e: { stopPropagation: () => void; nativeEvent: MouseEvent }) => {
-    if (Math.abs(state.current - CONTACT) > 0.6) return;
-    e.stopPropagation();
-    const now = performance.now();
-    if (now - lastClick.current < CLICK_COOLDOWN_MS) return;
-    lastClick.current = now;
-    trigger();
-    toast(LINES[Math.floor(Math.random() * LINES.length)], e.nativeEvent.clientX, e.nativeEvent.clientY);
-  };
-
   return (
-    <group ref={root} position={[x, y, z]}>
-      {/* invisible hit area, generous enough for a thumb */}
-      <mesh
-        position={[0, 0.3, 0]}
-        onPointerOver={() => {
-          if (Math.abs(state.current - CONTACT) < 0.6) setCursorLabel(state.isTouch ? "" : "wave?");
+    <>
+      <directionalLight color="#87b8ff" position={[3, 2, -4]} intensity={4.6} />
+      <directionalLight color="#ffe4bc" position={[-4, 3, 0]} intensity={1.06} />
+      <group
+        ref={root}
+        scale={1.04}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!state.dragged) wave();
         }}
-        onPointerOut={() => setCursorLabel("")}
-        onClick={onClick}
       >
-        <sphereGeometry args={[IS_MOBILE ? 2.3 : 2, 10, 10]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-
-      {/* messages flying around the astronaut */}
-      <group rotation={[0.45, 0, 0]}>
-        {MAIL.map((c, i) => (
-          <group key={i} ref={(el) => void (el && (mail.current[i] = el))}>
-            <Envelope color={c} />
-          </group>
-        ))}
+        <primitive object={body} />
       </group>
-
-      <group ref={body}>
-        <group position={[0, -0.4, 0]}>
-          {/* torso */}
-          <mesh position={[0, 0.5, 0]}>
-            <capsuleGeometry args={[0.44, 0.5, 8, 16]} />
-            <meshStandardMaterial color={SUIT} flatShading />
-          </mesh>
-          <mesh position={[0, 0.2, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.45, 0.05, 8, 24]} />
-            <meshStandardMaterial color={PEACH} flatShading />
-          </mesh>
-          <mesh position={[0, 1.0, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.38, 0.07, 8, 24]} />
-            <meshStandardMaterial color={MINT} flatShading />
-          </mesh>
-
-          {/* chest panel with blinking lights */}
-          <mesh position={[0, 0.62, 0.43]}>
-            <boxGeometry args={[0.42, 0.26, 0.06]} />
-            <meshStandardMaterial color={SUIT_SHADE} flatShading />
-          </mesh>
-          {[PINK, MINT, PEACH].map((c, i) => (
-            <mesh key={i} position={[-0.12 + i * 0.12, 0.62, 0.47]} ref={(el) => void (el && (lights.current[i] = el))}>
-              <sphereGeometry args={[0.045, 10, 10]} />
-              <meshBasicMaterial color={new THREE.Color(c).multiplyScalar(1.25)} />
-            </mesh>
-          ))}
-
-          {/* backpack, antenna and signal rings */}
-          <mesh position={[0, 0.55, -0.55]}>
-            <boxGeometry args={[0.82, 0.98, 0.34]} />
-            <meshStandardMaterial color={SUIT_SHADE} flatShading />
-          </mesh>
-          <mesh position={[0, 0.55, -0.74]}>
-            <boxGeometry args={[0.5, 0.4, 0.06]} />
-            <meshStandardMaterial color={LILAC} flatShading />
-          </mesh>
-          <mesh position={[0.28, 1.25, -0.55]}>
-            <cylinderGeometry args={[0.022, 0.022, 0.7, 6]} />
-            <meshStandardMaterial color="#9a8fc4" />
-          </mesh>
-          <group position={[0.28, 1.62, -0.55]}>
-            <mesh ref={tip}>
-              <sphereGeometry args={[0.07, 10, 10]} />
-              <meshBasicMaterial color={new THREE.Color(PINK).multiplyScalar(1.4)} />
-            </mesh>
-            {[0, 1].map((i) => (
-              <mesh key={i} ref={(el) => void (el && (rings.current[i] = el))}>
-                <ringGeometry args={[0.92, 1, 40]} />
-                <meshBasicMaterial color={PINK} transparent opacity={0.6} side={THREE.DoubleSide} depthWrite={false} />
-              </mesh>
-            ))}
-          </group>
-
-          {/* helmet */}
-          <group ref={head} position={[0, 1.38, 0]}>
-            <mesh>
-              <sphereGeometry args={[0.62, 28, 22]} />
-              <meshStandardMaterial color={SUIT} />
-            </mesh>
-            {[1, -1].map((s) => (
-              <mesh key={s} position={[0.62 * s, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.13, 0.13, 0.12, 12]} />
-                <meshStandardMaterial color={PEACH} flatShading />
-              </mesh>
-            ))}
-            <mesh position={[0, 0.02, 0.36]} scale={[1, 0.78, 0.62]}>
-              <sphereGeometry args={[0.5, 24, 18]} />
-              <meshStandardMaterial color={VISOR} roughness={0.3} />
-            </mesh>
-            {/* reflections on the glass */}
-            <mesh position={[-0.2, 0.2, 0.64]} rotation={[0, 0, 0.5]} scale={[1.7, 0.7, 0.3]}>
-              <sphereGeometry args={[0.07, 10, 8]} />
-              <meshBasicMaterial color="#ffffff" transparent opacity={0.75} />
-            </mesh>
-            <mesh position={[0.22, -0.17, 0.62]} scale={[1.4, 0.6, 0.3]}>
-              <sphereGeometry args={[0.06, 10, 8]} />
-              <meshBasicMaterial color={PINK} transparent opacity={0.5} />
-            </mesh>
-            {/* a friendly face */}
-            {[-1, 1].map((s, i) => (
-              <mesh key={s} position={[0.16 * s, 0.07, 0.66]} ref={(el) => void (el && (eyes.current[i] = el))}>
-                <sphereGeometry args={[0.05, 10, 10]} />
-                <meshBasicMaterial color={new THREE.Color(MINT).multiplyScalar(1.3)} />
-              </mesh>
-            ))}
-            <mesh position={[0, -0.04, 0.655]} rotation={[0, 0, Math.PI]} ref={smile}>
-              <torusGeometry args={[0.1, 0.016, 6, 16, Math.PI]} />
-              <meshBasicMaterial color={new THREE.Color(MINT).multiplyScalar(1.3)} />
-            </mesh>
-          </group>
-
-          {/* arms: [0] is the waving arm */}
-          {[1, -1].map((side, i) => (
-            <group key={side} ref={(el) => void (el && (arms.current[i] = el))} position={[0.62 * side, 0.85, 0]}>
-              <mesh>
-                <sphereGeometry args={[0.19, 12, 10]} />
-                <meshStandardMaterial color={MINT} flatShading />
-              </mesh>
-              <mesh position={[0, -0.35, 0]}>
-                <capsuleGeometry args={[0.15, 0.4, 6, 10]} />
-                <meshStandardMaterial color={SUIT} flatShading />
-              </mesh>
-              <group ref={(el) => void (el && (fores.current[i] = el))} position={[0, -0.7, 0]}>
-                <mesh position={[0, -0.35, 0]}>
-                  <capsuleGeometry args={[0.14, 0.4, 6, 10]} />
-                  <meshStandardMaterial color={SUIT} flatShading />
-                </mesh>
-                <mesh position={[0, -0.62, 0]}>
-                  <cylinderGeometry args={[0.165, 0.165, 0.1, 10]} />
-                  <meshStandardMaterial color={MINT} flatShading />
-                </mesh>
-                <mesh position={[0, -0.78, 0]}>
-                  <sphereGeometry args={[0.17, 12, 10]} />
-                  <meshStandardMaterial color={PEACH} flatShading />
-                </mesh>
-              </group>
-            </group>
-          ))}
-
-          {/* legs, bent as if sitting in mid air */}
-          {[1, -1].map((side, i) => (
-            <group key={side} ref={(el) => void (el && (thighs.current[i] = el))} position={[0.24 * side, -0.2, 0]}>
-              <mesh position={[0, -0.35, 0]}>
-                <capsuleGeometry args={[0.19, 0.36, 6, 10]} />
-                <meshStandardMaterial color={SUIT} flatShading />
-              </mesh>
-              <group ref={(el) => void (el && (shins.current[i] = el))} position={[0, -0.72, 0]}>
-                <mesh position={[0, -0.33, 0]}>
-                  <capsuleGeometry args={[0.17, 0.3, 6, 10]} />
-                  <meshStandardMaterial color={SUIT} flatShading />
-                </mesh>
-                <mesh position={[0, -0.72, 0.08]}>
-                  <boxGeometry args={[0.32, 0.2, 0.46]} />
-                  <meshStandardMaterial color={PINK} flatShading />
-                </mesh>
-              </group>
-            </group>
-          ))}
-
-          {/* laptop: the lid faces us and carries a glowing logo, the screen faces the astronaut */}
-          <mesh position={[0, -0.1, 0.85]}>
-            <boxGeometry args={[1.0, 0.05, 0.72]} />
-            <meshStandardMaterial color={LILAC} flatShading />
-          </mesh>
-          <mesh position={[0, -0.072, 0.85]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.86, 0.5]} />
-            <meshBasicMaterial color="#5b4a99" />
-          </mesh>
-          <group position={[0, -0.07, 1.21]} rotation={[0.35, 0, 0]}>
-            <mesh position={[0, 0.3, 0]}>
-              <boxGeometry args={[1.0, 0.58, 0.04]} />
-              <meshStandardMaterial color={LILAC} flatShading />
-            </mesh>
-            <mesh position={[0, 0.3, 0.025]}>
-              <circleGeometry args={[0.1, 20]} />
-              <meshBasicMaterial color={new THREE.Color(MINT).multiplyScalar(1.35)} />
-            </mesh>
-            <mesh position={[0, 0.3, -0.025]} rotation={[0, Math.PI, 0]}>
-              <planeGeometry args={[0.92, 0.5]} />
-              <meshBasicMaterial map={screen} />
-            </mesh>
-          </group>
-        </group>
-      </group>
-    </group>
+    </>
   );
 }

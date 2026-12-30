@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { HOME, state } from "../lib/state";
-import { PLANET_R, stopPos } from "../lib/layout";
-import { on, setCursorLabel, toast, emit } from "../lib/bus";
+import { ABOUT, state } from "../lib/state";
+import { PLANET_R } from "../lib/layout";
+import { on, toast, emit } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { atmoFragment, atmoVertex, planetFragment, planetVertex } from "./shaders";
 
@@ -13,11 +13,6 @@ dummyTex.needsUpdate = true;
 const MINT = "#9fe6bd";
 const PEACH = "#ffb29e";
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const appearFor = (d: number) => {
-  const k = clamp((2.3 - d) / 0.9, 0, 1);
-  return k * k * (3 - 2 * k);
-};
 
 function Dino({ jump }: { jump: MutableRefObject<number> }) {
   const root = useRef<THREE.Group>(null!);
@@ -137,8 +132,7 @@ const SKILLS = [
 
 const ROAR_COOLDOWN_MS = 3000;
 
-export function HomePlanet() {
-  const [x, y, z] = stopPos(HOME);
+export function HomePlanet({weather}:{weather:THREE.Texture}) {
   const root = useRef<THREE.Group>(null!);
   const mesh = useRef<THREE.Mesh>(null!);
   const pivot = useRef<THREE.Group>(null!);
@@ -162,24 +156,20 @@ export function HomePlanet() {
       uD: { value: new THREE.Color("#bfe3ff") },
       uRim: { value: new THREE.Color("#b6f0d2") },
       uTex: { value: dummyTex },
+      uWeather: {value:weather},
     }),
-    [],
+    [weather],
   );
   const atmo = useMemo(
-    () => ({ uColor: { value: new THREE.Color("#b6f0d2") }, uIntensity: { value: 0.8 }, uPow: { value: 3 } }),
+    () => ({ uColor: { value: new THREE.Color("#b6f0d2") }, uIntensity: { value: 0.8 } }),
     [],
   );
 
-  useFrame((s, dt) => {
-    const d = Math.abs(state.current - HOME);
-    root.current.visible = d < (HOME === 3 ? 0.85 : 2.3);
-    if (d >= 2.3) return;
+  useFrame((s) => {
     const t = s.clock.elapsedTime;
     uniforms.uTime.value = t;
-    mesh.current.rotation.y += dt * 0.05;
-    const researchAppear = clamp((0.85 - d) / 0.65, 0, 1);
-    root.current.scale.setScalar(Math.max(HOME === 3 ? researchAppear * researchAppear * (3 - 2 * researchAppear) : appearFor(d), 0.0001));
-    root.current.position.y = y + Math.sin(t * 0.5) * 0.1;
+    mesh.current.rotation.y = t*.05 + state.spin;
+    mesh.current.rotation.x = state.tilt;
     pivot.current.rotation.z = -t * 0.45;
     sats.current.forEach((m, i) => {
       if (!m) return;
@@ -189,20 +179,21 @@ export function HomePlanet() {
     });
   });
 
-  const roar = (e: { stopPropagation: () => void; nativeEvent: MouseEvent }) => {
-    if (Math.abs(state.current - HOME) > 0.6) return;
-    e.stopPropagation();
+  const roar = (e?: { stopPropagation: () => void; nativeEvent: MouseEvent }) => {
+    if ((e && state.dragged) || Math.abs(state.current - ABOUT) > 0.6) return;
+    e?.stopPropagation();
     const now = performance.now();
     if (now - lastRoar.current < ROAR_COOLDOWN_MS) return;
     lastRoar.current = now;
     jump.current = 1;
     sfx("roar");
-    toast("RAWR 🦖", e.nativeEvent.clientX, e.nativeEvent.clientY);
+    toast("RAWR 🦖", e?.nativeEvent.clientX, e?.nativeEvent.clientY);
     emit("meteor");
   };
 
+  useEffect(()=>on("roar",()=>roar()),[])
   return (
-    <group ref={root} position={[x, y, z]}>
+    <group ref={root} >
       <mesh ref={mesh}>
         <sphereGeometry args={[PLANET_R, 96, 96]} />
         <shaderMaterial vertexShader={planetVertex} fragmentShader={planetFragment} uniforms={uniforms} />
@@ -225,10 +216,7 @@ export function HomePlanet() {
           <group
             position={[0, PLANET_R - 0.02, 0]}
             scale={0.55}
-            onPointerOver={() => {
-              if (Math.abs(state.current - HOME) < 0.6) setCursorLabel(state.isTouch ? "" : "rawr?");
-            }}
-            onPointerOut={() => setCursorLabel("")}
+
             onClick={roar}
           >
             <Dino jump={jump} />
@@ -244,7 +232,7 @@ export function HomePlanet() {
       {SKILLS.map((k, i) => (
         <mesh key={i} ref={(el) => void (el && (sats.current[i] = el))}>
           <sphereGeometry args={[k.sz, 20, 20]} />
-          <meshBasicMaterial color={k.c} />
+          <meshStandardMaterial color={k.c} />
         </mesh>
       ))}
     </group>
