@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TRACKS, type TrackId } from "../lib/audio";
 import { BUILD_PROJECTS, RESEARCH } from "../data/projects";
+import type { useMotion, MotionChoice } from "../lib/motion";
 import { ABOUT, stops } from "../lib/state";
 import { Arrow, number } from "./Overlay";
 
@@ -105,37 +106,45 @@ export function Header({
   );
 }
 
-export function Navigation({
-  index,
-  paused,
-  reduced,
-  toggleMotion,
-}: {
-  index: number;
-  paused: boolean;
-  reduced: boolean;
-  toggleMotion: () => void;
-}) {
+export function MotionIcon({ paused }: { paused: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" fill="currentColor">
+      {paused ? (
+        <path d="M5 3.2a1 1 0 0 1 1.5-.87l11 6.8a1 1 0 0 1 0 1.74l-11 6.8A1 1 0 0 1 5 16.8Z" />
+      ) : (
+        <path d="M4 3h4v14H4zM12 3h4v14h-4z" />
+      )}
+    </svg>
+  );
+}
+
+export function Navigation({ index, motion }: { index: number; motion: ReturnType<typeof useMotion> }) {
+  const label = motion.still ? "Play animations" : "Pause animations";
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <footer>
-        <button className="index-button" onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 18 18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            aria-hidden="true"
-          >
-            {[0, 1, 2, 3].map((i) => (
-              <rect key={i} x={1 + 9 * (i % 2)} y={1 + 9 * Math.floor(i / 2)} rx="1" width="6" height="6" />
-            ))}
-          </svg>
-          <span>Index</span>
-        </button>
+        <div className="footer-tools">
+          <button className="index-button" onClick={() => dialog.current?.showModal()} aria-haspopup="dialog">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 18 18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              aria-hidden="true"
+            >
+              {[0, 1, 2, 3].map((i) => (
+                <rect key={i} x={1 + 9 * (i % 2)} y={1 + 9 * Math.floor(i / 2)} rx="1" width="6" height="6" />
+              ))}
+            </svg>
+            <span>Index</span>
+          </button>
+          <button type="button" className="motion-control" onClick={motion.toggle} aria-label={label} title={label}>
+            <MotionIcon paused={motion.still} />
+          </button>
+        </div>
         <nav className="rail" aria-label="Destinations">
           {stops.map((s, i) => (
             <a key={s.id} href={"#" + s.id} aria-label={s.name} aria-current={index === i ? "step" : undefined}>
@@ -170,11 +179,14 @@ export function Navigation({
         <div className="directory">
           <div className="directory-title">
             <h2>Index</h2>
-            {!reduced && (
-              <button type="button" className="motion" aria-pressed={paused} onClick={toggleMotion}>
-                {paused ? "Resume motion" : "Pause motion"}
-              </button>
-            )}
+            <label className="motion-setting">
+              Motion
+              <select value={motion.choice} onChange={(e) => motion.choose(e.target.value as MotionChoice)}>
+                <option value="system">System</option>
+                <option value="on">On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
             <button className="circle" aria-label="Close index" onClick={() => dialog.current?.close()}>
               ×
             </button>

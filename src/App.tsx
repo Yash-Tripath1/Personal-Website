@@ -5,24 +5,18 @@ import { useNavigation } from "./lib/navigation";
 import { TRACKS, getTrack, isMuted, setTrack, startMusic, stopMusic, type TrackId } from "./lib/audio";
 import Scene from "./scene/Scene";
 import { Overlay } from "./ui/Overlay";
-import { Header, Navigation } from "./ui/Hud";
+import { useMotion } from "./lib/motion";
+import { Header, Navigation, MotionIcon } from "./ui/Hud";
 import { Flash, Toasts } from "./ui/Effects";
 
 // Each section has a matching still behind the shared WebGL renderer.
 const stills = import.meta.glob<string>("./art/stills/*.webp", { eager: true, import: "default" });
-const preference = matchMedia("(prefers-reduced-motion: reduce)");
 export default function App() {
-  const [reduced, setReduced] = useState(preference.matches);
-  const [paused, setPaused] = useState(false);
-  const still = reduced || paused;
+  const motion = useMotion();
+  const { still } = motion;
   const [soundOn, setSoundOn] = useState(false);
   const [track, setTrackState] = useState<TrackId>(getTrack());
   const { viewport, scene, index, positioned } = useNavigation(still);
-  useEffect(() => {
-    const motion = () => setReduced(preference.matches);
-    preference.addEventListener("change", motion);
-    return () => preference.removeEventListener("change", motion);
-  }, []);
   useEffect(() => {
     document.title = (index ? stops[index].name + " · " : "") + "Anadi Tripathi · Developer";
   }, [index]);
@@ -117,10 +111,18 @@ export default function App() {
           </section>
         ))}
         <div ref={scene} className={"live " + (index === 0 ? "intro" : index === CONTACT ? "connect" : "work")}>
-          {positioned && !still && <Scene index={index} />}
+          {positioned &&
+            (still ? (
+              <button className="start-motion" onClick={motion.toggle}>
+                <MotionIcon paused />
+                Play animations
+              </button>
+            ) : (
+              <Scene index={index} />
+            ))}
         </div>
       </main>
-      <Navigation index={index} reduced={reduced} paused={paused} toggleMotion={() => setPaused((v) => !v)} />
+      <Navigation index={index} motion={motion} />
       <div className="sr-only" role="status">
         {stops[index].name}
       </div>
