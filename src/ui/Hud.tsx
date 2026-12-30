@@ -147,7 +147,13 @@ export function Navigation({ index, motion }: { index: number; motion: ReturnTyp
         </div>
         <nav className="rail" aria-label="Destinations">
           {stops.map((s, i) => (
-            <a key={s.id} href={"#" + s.id} aria-label={s.name} aria-current={index === i ? "step" : undefined}>
+            <a
+              key={s.id}
+              style={{ "--tone": "accent" in s ? s.accent : "#ffcca4" } as React.CSSProperties}
+              href={"#" + s.id}
+              aria-label={s.name}
+              aria-current={index === i ? "step" : undefined}
+            >
               <i className={"orb orb-" + i} />
               <span>{s.name}</span>
             </a>
@@ -162,6 +168,7 @@ export function Navigation({ index, motion }: { index: number; motion: ReturnTyp
               key={d}
               className="circle"
               href={"#" + stops[(index + d + stops.length) % stops.length].id}
+              data-step={d}
               aria-label={d < 0 ? "Previous destination" : "Next destination"}
             >
               <Arrow angle={d < 0 ? 180 : 0} />

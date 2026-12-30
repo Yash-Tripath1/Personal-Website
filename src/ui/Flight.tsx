@@ -51,7 +51,7 @@ export function Flight() {
     if (!ctx) return;
     const title = document.querySelector<HTMLElement>(".intro h1")!;
     const mobile = state.isTouch;
-    const stars = Array.from({ length: mobile ? 240 : 525 }, () => ({
+    const stars = Array.from({ length: mobile ? 180 : 360 }, () => ({
       x: Math.random() - 0.5,
       y: Math.random() - 0.5,
       z: Math.random(),
@@ -75,11 +75,11 @@ export function Flight() {
     const size = () => {
       w = innerWidth;
       h = innerHeight;
-      const dpr = Math.min(devicePixelRatio, 1.3);
+      const dpr = Math.min(devicePixelRatio, mobile ? 1.15 : 1);
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (state.current === 0) points = titlePoints(title);
+      if (state.current === 0 && document.fonts.status === "loaded") points = titlePoints(title);
     };
     function draw(now: number) {
       frame = requestAnimationFrame(draw);
@@ -116,7 +116,7 @@ export function Flight() {
       }
       g.globalAlpha = 1;
       // Only draw letter dust in the intro, or when a pointer wakes it up.
-      if (state.distance < 0.5) {
+      if (state.distance < 0.04) {
         const b = title.getBoundingClientRect();
         const x = mouseX - b.left,
           y = mouseY - b.top;

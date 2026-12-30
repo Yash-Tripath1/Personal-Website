@@ -56,8 +56,8 @@ function Intro() {
         Anadi <em>Tripathi.</em>
       </h1>
       <p>
-        I build creative tools at Glymph Studio. I’ve also built a browser in Python and trained a language model on
-        Shakespeare.
+        I co-founded Glymph Studio, where we build creative tools. I use simulations to study matching algorithms and
+        how sunflowers bend towards light.
       </p>
       <div className="actions">
         <a className="pill primary" href="#surfgambit">
@@ -88,7 +88,13 @@ function Work({ project: p }: { project: Project }) {
         {p.kind}
       </Label>
       <h2 className={p.name.length > 13 ? "long" : ""}>
-        {p.name.split(" ").map((word, i) => (i ? <em key={word}> {word}</em> : word))}
+        {p.name.includes(" ") ? (
+          <>
+            {p.name.slice(0, p.name.lastIndexOf(" "))} <em>{p.name.slice(p.name.lastIndexOf(" ") + 1)}</em>
+          </>
+        ) : (
+          p.name
+        )}
       </h2>
       <p>{p.desc}</p>
       {(p.id === "memoir" || p.id === "forge") && (
@@ -107,7 +113,9 @@ function Work({ project: p }: { project: Project }) {
               state.word = e.target.value;
               // Give the static rendering the same colour shift as the live aura.
               const hue = hashWord(state.word.trim().toLowerCase() || "void")[0] % 360;
-              e.currentTarget.closest("section")?.style.setProperty("--hue", (hue - hashWord("anadi")[0] % 360) + "deg");
+              e.currentTarget
+                .closest("section")
+                ?.style.setProperty("--hue", hue - (hashWord("anadi")[0] % 360) + "deg");
             }}
             maxLength={28}
             spellCheck={false}
@@ -122,7 +130,7 @@ function Work({ project: p }: { project: Project }) {
       <div className="actions">
         {p.paper && (
           <External primary url={p.paper}>
-            Read paper
+            Read the paper
           </External>
         )}
         {p.live && (
@@ -131,7 +139,7 @@ function Work({ project: p }: { project: Project }) {
           </External>
         )}
         <External primary={!p.live && !research} url={p.repo}>
-          {p.live || research ? "Source code" : "View on GitHub"}
+          {p.live || research ? "View code" : "View on GitHub"}
         </External>
       </div>
     </>
@@ -146,12 +154,12 @@ function About() {
         Hi, I’m <em>Anadi.</em>
       </h2>
       <p>
-        I’m a self-taught developer in Lucknow, India. When I want to understand a tool, I try to build it. That’s how a
-        question about drawing text on a screen turned into a browser.
+        I’m a self-taught developer based in Lucknow. I wanted to understand how a browser turns HTML into a page, so I
+        wrote <a href="#surfgambit">SurfGambit</a> in Python.
       </p>
       <p>
-        I co-founded <a href={LINKS.glymph}>Glymph Studio</a>, where we make creative tools like{" "}
-        <a href="#memoir">Memoir</a> and <a href="#forge">Forge</a>. I’m also into cybersecurity, music, and dinosaurs.
+        At <a href={LINKS.glymph}>Glymph Studio</a>, we built <a href="#memoir">Memoir</a> for saving conversations and{" "}
+        <a href="#forge">Forge</a> for painting with photos. Outside of code, I’m into music and dinosaurs.
       </p>
       <dl>
         <div>
@@ -160,7 +168,7 @@ function About() {
         </div>
         <div>
           <dt>University of Lucknow</dt>
-          <dd>BCA · August 2026</dd>
+          <dd>Bachelor of Computer Applications</dd>
         </div>
         <div>
           <dt>City Montessori School</dt>
@@ -168,7 +176,7 @@ function About() {
         </div>
       </dl>
       <details>
-        <summary>Tools I use</summary>
+        <summary>Languages and tools</summary>
         <ul className="tags">
           {[
             "Python",

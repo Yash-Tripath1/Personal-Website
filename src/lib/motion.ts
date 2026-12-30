@@ -8,11 +8,11 @@ const preference = matchMedia("(prefers-reduced-motion: reduce)");
 function readChoice(): MotionChoice {
   try {
     const value = localStorage.getItem(key);
-    if (value === "on" || value === "off") return value;
+    if (value === "on" || value === "off" || value === "system") return value;
   } catch {
     // A local file or private window can block storage.
   }
-  return "system";
+  return "on";
 }
 
 export function useMotion() {
@@ -36,8 +36,7 @@ export function useMotion() {
   function choose(next: MotionChoice) {
     setChoice(next);
     try {
-      if (next === "system") localStorage.removeItem(key);
-      else localStorage.setItem(key, next);
+      localStorage.setItem(key, next);
     } catch {
       // The choice is still active for this visit.
     }

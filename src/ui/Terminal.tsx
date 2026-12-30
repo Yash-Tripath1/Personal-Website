@@ -11,7 +11,7 @@ const SUGGESTIONS = ["help", "projects", "astro", "contact", "music", "fly home"
 
 export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
   const [lines, setLines] = useState<Line[]>(() =>
-    out("Hi, I’m Anadi. Try “projects” to see my work, “astro” to say hello, or “help” for all commands."),
+    out("Type “projects” to browse my work, “research” for the studies or “help” for all commands."),
   );
   const [value, setValue] = useState("");
   const [hist, setHist] = useState<string[]>([]);
@@ -35,11 +35,11 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
       case "about":
         return out(
           "Anadi Tripathi · Lucknow, India",
-          "Self-taught developer and cofounder of Glymph Studio.",
-          "I build developer tools, creative apps, and language models.",
+          "Self-taught developer and co-founder of Glymph Studio.",
+          "I write creative software and study how well models explain data.",
         );
       case "whoami":
-        return out("Anadi Tripathi, developer and cofounder of Glymph Studio.");
+        return out("Anadi Tripathi, developer and co-founder of Glymph Studio.");
       case "orcid":
         return [{ kind: "out", text: "ORCID 0009-0002-9827-698X ↗", href: LINKS.orcid }];
       case "research":
@@ -62,11 +62,11 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
           "other:  Linux (Ubuntu) · n8n · Vercel",
         );
       case "interests":
-        return out("🛡 cybersecurity   🦖 dinosaurs   🎵 music    AI and ML   🛠 building products");
+        return out("Cybersecurity · Machine learning · Music · Dinosaurs");
       case "education":
         return out(
-          "IIT Madras · BS Data Science and Applications (online, ongoing)",
-          "University of Lucknow · BCA (from Aug 2026)",
+          "IIT Madras · BS in Data Science and Applications",
+          "University of Lucknow · Bachelor of Computer Applications",
         );
       case "contact":
         return [
@@ -74,7 +74,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
           { kind: "out", text: `  ✉  ${LINKS.email}`, href: `mailto:${LINKS.email}` },
           { kind: "out", text: "  GitHub profile ↗", href: LINKS.github },
           { kind: "out", text: "  LinkedIn profile ↗", href: LINKS.linkedin },
-          ...out("  (Yash is my nickname, that's why my GitHub says Yash)"),
+          ...out("  I go by Yash on GitHub."),
         ];
       case "email":
         return [{ kind: "out", text: LINKS.email, href: `mailto:${LINKS.email}` }];
@@ -91,11 +91,11 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         if (!arg) return out("usage: fly <planet>, for example: fly klar");
         if (["about", "dino"].includes(arg)) {
           scrollToStop(ABOUT);
-          return out("Flying to About 🌍");
+          return out("Flying to About");
         }
         if (["contact", "end", "astronaut", "astro"].includes(arg)) {
           scrollToStop(CONTACT);
-          return out("Flying to the astronaut 🧑‍🚀");
+          return out("Flying to the astronaut");
         }
         if (["top", "start", "hello", "home"].includes(arg)) {
           scrollToStop(0);
@@ -105,7 +105,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
         const i = PROJECTS.findIndex((p) => p.id.includes(q) || p.name.toLowerCase().replace(/\s+/g, "").includes(q));
         if (i < 0) return out(`No planet called "${arg}". Type projects or research to list the names.`);
         scrollToStop(i + 1);
-        return out(`Flying to ${PROJECTS[i].name} 🚀`);
+        return out(`Flying to ${PROJECTS[i].name}`);
       }
       case "music":
         return out(...onMusic(arg).split("\n"));
@@ -115,7 +115,7 @@ export function Terminal({ onMusic }: { onMusic: (arg: string) => string }) {
       case "hi":
       case "hello":
         emit("astro-wave");
-        return out("📡 Incoming transmission: the astronaut waves back. Hello, human!");
+        return out("The astronaut waves back.");
       case "dino":
         return out("The dinosaur lives on the About planet. Try “fly dino”.");
       case "meteor":

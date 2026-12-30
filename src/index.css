@@ -338,8 +338,29 @@ main::-webkit-scrollbar {
   width: 100%;
   position: relative;
 }
-main:has(.stage[data-ready="true"]) .page[data-active="true"] .placeholder {
-  visibility: hidden;
+/* The compositor moves the baked planets during flight. Fade the WebGL
+   surface back in only after the destination has its first frame. */
+.placeholder,
+.stage {
+  transition: opacity 170ms ease;
+}
+main[data-travel="false"]:has(.stage[data-ready="true"]) .page[data-model="true"] .placeholder {
+  opacity: 0;
+}
+main[data-travel="true"] .stage,
+.stage[data-ready="false"] {
+  opacity: 0;
+  pointer-events: none;
+}
+main[data-travel="true"] .stage,
+main[data-travel="true"] .placeholder {
+  transition-duration: 90ms;
+}
+main[data-travel="true"] .live .stage {
+  pointer-events: none;
+}
+main[data-travel="true"] .page[data-active="true"] .slot {
+  will-change: transform, opacity;
 }
 .page[aria-label="Veyra"] .still {
   filter: hue-rotate(var(--hue, 0deg));
@@ -441,7 +462,7 @@ main:has(.stage[data-ready="true"]) .page[data-active="true"] .placeholder {
   border: 1px solid #ffcca460;
   background: #0b1021ef;
   box-shadow: 0 6px 25px #04091570;
-  opacity: var(--guide, 1);
+  opacity: 1;
 }
 .motion-setting {
   font-size: 13px;
@@ -527,6 +548,10 @@ h2 em {
 .long em {
   display: block;
   padding-bottom: 0.055em;
+}
+/* Keep the project name on two lines at common laptop aspect ratios. */
+.page[aria-label="Tiny Shakespeare GPT"] h2 {
+  font-size: min(6.45vw, 12vh, 112px);
 }
 .copy p {
   font-size: clamp(16px, 1.25vw, 21px);
@@ -689,12 +714,14 @@ dd {
 }
 .orb-0,
 .orb-4,
+.orb-9,
 .orb-8 {
   width: 21px;
   transform: rotate(-22deg);
 }
 .orb-0:before,
 .orb-4:before,
+.orb-9:before,
 .orb-8:before {
   content: "";
   position: absolute;
@@ -733,7 +760,8 @@ dd {
 }
 .orb-9 {
   --tone: #74abff;
-  width: 15px;
+  width: 16px;
+  transform: rotate(24deg);
 }
 .orb-10 {
   --tone: #7add99;
@@ -749,7 +777,7 @@ dd {
 .rail a:after {
   content: "";
   position: absolute;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--tone, #ffcca4);
   border-radius: 50%;
   width: 40px;
   height: 40px;
@@ -1022,8 +1050,10 @@ dialog::backdrop {
     display: inline;
     padding: 0;
   }
+  .page[aria-label="Tiny Shakespeare GPT"] h2,
   .page .long {
-    font-size: min(12vw, 7dvh);
+    word-spacing: 0.075em;
+    font-size: min(11.25vw, 7dvh);
   }
   .copy p {
     font-size: clamp(14px, 1.9dvh, 17px);
@@ -1283,10 +1313,14 @@ dialog::backdrop {
 .universe[data-still="false"] .page.intro .actions {
   animation: reveal 0.72s 0.36s both;
 }
-.universe[data-still="false"] .live.intro .art {
+.universe[data-intro="true"] .page.intro .still,
+.universe[data-intro="true"] .live.intro .art {
   animation: approach 1.75s cubic-bezier(0.2, 0.77, 0.14, 1) both;
 }
-.universe[data-still="false"] main:not(:has(.stage[data-ready="true"])) .still {
+.universe[data-intro="false"][data-still="false"]
+  main[data-travel="false"]:not(:has(.art canvas))
+  .page[data-active="true"]
+  .still {
   animation: floatSpace 7s ease-in-out infinite alternate;
 }
 @keyframes floatSpace {
@@ -1328,12 +1362,7 @@ dialog::backdrop {
     transform: none;
   }
 }
-.live .hint {
-  opacity: var(--guide, 1);
-}
-.stage[data-ready="false"] .art {
-  visibility: hidden;
-}
+
 @media (min-width: 901px) and (max-width: 1100px) {
   .copy p {
     max-width: 23em;

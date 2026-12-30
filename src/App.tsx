@@ -16,10 +16,17 @@ export default function App() {
   const { still } = motion;
   const [soundOn, setSoundOn] = useState(false);
   const [track, setTrackState] = useState<TrackId>(getTrack());
-  const { viewport, scene, index, positioned } = useNavigation(still);
+  const { viewport, scene, index, positioned, model, travelling } = useNavigation(still);
   useEffect(() => {
-    document.title = (index ? stops[index].name + " · " : "") + "Anadi Tripathi · Developer";
-  }, [index]);
+    document.title = (model ? stops[model].name + " · " : "") + "Anadi Tripathi · Developer";
+  }, [model]);
+  const [intro, setIntro] = useState(!still && index === 0);
+  useEffect(() => {
+    if (!intro) return;
+    if (index || still) return setIntro(false);
+    const timeout = window.setTimeout(() => setIntro(false), 1800);
+    return () => clearTimeout(timeout);
+  }, [intro, index, still]);
   const trackName = (id: TrackId) => TRACKS.find((t) => t.id === id)?.name ?? id;
 
   const turnOn = useCallback(() => {
@@ -75,9 +82,8 @@ export default function App() {
     [turnOn, turnOff, selectTrack],
   );
 
-  const accent = PROJECTS[index - 1]?.accent || "#ffcca4";
   return (
-    <div className="universe" data-still={still} style={{ "--accent": accent } as CSSProperties}>
+    <div className="universe" data-still={still} data-intro={intro}>
       <div className="sky" aria-hidden="true">
         {Array.from({ length: 32 }, (_, i) => (
           <i
@@ -92,12 +98,13 @@ export default function App() {
       </div>
       {!still && <Flight />}
       <Header index={index} soundOn={soundOn} track={track} onToggle={toggleSound} onTrack={selectTrack} />
-      <main ref={viewport} aria-label="Portfolio" tabIndex={-1}>
+      <main data-travel={travelling} ref={viewport} aria-label="Portfolio" tabIndex={-1}>
         {stops.map((stop, i) => (
           <section
             className={"page " + (i === 0 ? "intro" : i === CONTACT ? "connect" : "work")}
             key={stop.id}
             data-active={index === i}
+            data-model={model === i}
             aria-label={stop.name}
             tabIndex={-1}
             style={{ "--accent": PROJECTS[i - 1]?.accent ?? "#ffcca4" } as CSSProperties}
@@ -110,7 +117,7 @@ export default function App() {
             <Overlay index={i} onMusic={musicCommand} />
           </section>
         ))}
-        <div ref={scene} className={"live " + (index === 0 ? "intro" : index === CONTACT ? "connect" : "work")}>
+        <div ref={scene} className={"live " + (model === 0 ? "intro" : model === CONTACT ? "connect" : "work")}>
           {positioned &&
             (still ? (
               <button className="start-motion" onClick={motion.toggle}>
@@ -118,13 +125,13 @@ export default function App() {
                 Play animations
               </button>
             ) : (
-              <Scene index={index} />
+              <Scene index={model} travelling={travelling} />
             ))}
         </div>
       </main>
       <Navigation index={index} motion={motion} />
       <div className="sr-only" role="status">
-        {stops[index].name}
+        {stops[model].name}
       </div>
       <Toasts key={index} />
       {!still && <Flash />}

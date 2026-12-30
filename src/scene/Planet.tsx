@@ -8,7 +8,7 @@ import { on, emit, toast } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { atmoFragment, atmoVertex, planetFragment, planetVertex } from "./shaders";
 import { researchFragment } from "./researchShaders";
-import { MatchingExtras, BendLabExtras } from "./ResearchExtras";
+import { ResearchExtras } from "./ResearchExtras";
 import { auraFromWord, lettersTexture } from "./textures";
 import {
   ForgeExtras,
@@ -31,20 +31,19 @@ const CLICK_COOLDOWN_MS = 900;
 const rand = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 const MESSAGES: Record<string, string[]> = {
-  matching: ["Four policies. 2,880 episodes."],
-  bendlab: ["Similar behaviour does not uniquely identify parameters."],
-  surfgambit: ["parse, layout, paint ✓", "re-rendering the world…", "<html> loading…"],
-  vynt: ["say cheese 📸", "click! ✨", "y2k forever 💿"],
-  memoir: ["did u eat?? 🍜", "lol remember that trip 😭", "ok but sending this to the scrapbook 📎", "goodnight 🌙"],
-  klar: ["Hallo! 👋", "Guten Tag!", "Wie geht's? 🌿", "Alles klar!"],
-  roadsos: ["Demo beacon activated", "Test signal received"],
+  matching: ["The early lead disappeared on 120 new seeds."],
+  bendlab: ["Different settings, nearly identical curves."],
+  surfgambit: ["Parse → Layout → Paint"],
+  vynt: ["Shutter released"],
+  memoir: ["“Remember that trip?”", "“Send me the one by the lake.”"],
+  klar: ["Hallo!", "Guten Tag!", "Wie geht’s?", "Alles klar!"],
+  roadsos: ["Beacon test complete. No alert sent."],
   shakespeare: [
-    "Shall I compare thee to a cloudy sky?",
-    "What light through yonder window breaks…",
-    "Good night, good night! Parting is such sweet code.",
-    "The lady doth compile too much, methinks.",
+    "“We are such stuff as dreams are made on”",
+    "“What light through yonder window breaks?”",
+    "“Good night, good night! Parting is such sweet sorrow”",
   ],
-  forge: ["stamp! 🖌️", "flow engine: on", "exporting to Krita…"],
+  forge: ["Brush stamp applied"],
 };
 
 export function Planet({ index, project, weather }: { index: number; project: Project; weather: THREE.Texture }) {
@@ -95,9 +94,10 @@ export function Planet({ index, project, weather }: { index: number; project: Pr
     hover.current += ((hovering.current ? 1 : 0) - hover.current) * Math.min(1, dt * 6);
     pulse.current = Math.max(0, pulse.current - dt * 0.8);
     mesh.current.rotation.y = t * project.rotSpeed + state.spin;
-    mesh.current.rotation.z = research ? 0 : -0.15;
+    mesh.current.rotation.z = project.id === "matching" ? -0.44 : project.id === "bendlab" ? 0.33 : -0.15;
     mesh.current.rotation.x = state.tilt;
-    const sc = 1 + hover.current * 0.04 + Math.sin(pulse.current * Math.PI) * 0.05;
+    const sc =
+      (project.id === "bendlab" ? 1.19 : 1) * (1 + hover.current * 0.04 + Math.sin(pulse.current * Math.PI) * 0.05);
     root.current.scale.setScalar(sc);
     const u = uniforms;
     u.uTime.value = t;
@@ -133,8 +133,11 @@ export function Planet({ index, project, weather }: { index: number; project: Pr
     lastClick.current = now;
 
     pulse.current = 1;
-    const cx = e?.nativeEvent.clientX,
-      cy = e?.nativeEvent.clientY;
+    // A keyboard or hint-button activation has no pointer coordinates.
+    // Keep the response over the artwork, clear of the project description.
+    const art = e ? null : document.querySelector(".stage")?.getBoundingClientRect();
+    const cx = art ? art.left + art.width / 2 : e?.nativeEvent.clientX;
+    const cy = art ? art.top + art.height / 2 : e?.nativeEvent.clientY;
     switch (project.id) {
       case "surfgambit":
         uniforms.uStart.value = clock.elapsedTime;
@@ -194,8 +197,7 @@ export function Planet({ index, project, weather }: { index: number; project: Pr
         />
       </mesh>
 
-      {project.id === "matching" && <MatchingExtras {...shared} index={index} />}
-      {project.id === "bendlab" && <BendLabExtras {...shared} index={index} />}
+      {research && <ResearchExtras pulse={pulse} pair={project.id === "matching"} weather={weather} />}
       {project.id === "surfgambit" && <SurfExtras {...shared} />}
       {project.id === "vynt" && <VyntExtras {...shared} />}
       {project.id === "memoir" && <MemoirExtras {...shared} />}
