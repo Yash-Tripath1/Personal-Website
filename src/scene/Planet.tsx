@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { Project } from "../data/projects";
 import { PLANET_R } from "../lib/layout";
 import { state } from "../lib/state";
-import { on, emit, toast } from "../lib/bus";
+import { on } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { atmoFragment, atmoVertex, planetFragment, planetVertex } from "./shaders";
 import { researchFragment } from "./researchShaders";
@@ -25,27 +25,6 @@ import {
 const dummyTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 dummyTex.needsUpdate = true;
 
-// a planet ignores further clicks for this long after one registers
-const CLICK_COOLDOWN_MS = 900;
-
-const rand = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
-
-const MESSAGES: Record<string, string[]> = {
-  matching: ["The early lead disappeared on 120 new seeds."],
-  bendlab: ["Different settings, nearly identical curves."],
-  surfgambit: ["Parse → Layout → Paint"],
-  vynt: ["Shutter released"],
-  memoir: ["“Remember that trip?”", "“Send me the one by the lake.”"],
-  klar: ["Hallo!", "Guten Tag!", "Wie geht’s?", "Alles klar!"],
-  roadsos: ["Beacon test complete. No alert sent."],
-  shakespeare: [
-    "“We are such stuff as dreams are made on”",
-    "“What light through yonder window breaks?”",
-    "“Good night, good night! Parting is such sweet sorrow”",
-  ],
-  forge: ["Brush stamp applied"],
-};
-
 export function Planet({ index, project, weather }: { index: number; project: Project; weather: THREE.Texture }) {
   const clock = useThree((s) => s.clock);
 
@@ -57,7 +36,6 @@ export function Planet({ index, project, weather }: { index: number; project: Pr
   const pulse = useRef(0);
   const modeAcc = useRef(0);
   const lastWord = useRef("");
-  const lastClick = useRef(-1e9);
 
   const colors = useMemo(() => project.colors.map((c) => new THREE.Color(c)), [project]);
   const uniforms = useMemo(
@@ -124,43 +102,16 @@ export function Planet({ index, project, weather }: { index: number; project: Pr
 
   const active = () => Math.abs(state.current - index) < 0.6;
 
-  const onClick = (e?: { stopPropagation: () => void; nativeEvent: MouseEvent }) => {
-    if (!active() || (e && state.dragged)) return;
-    e?.stopPropagation();
-    // spam protection: one reaction at a time
-    const now = performance.now();
-    if (now - lastClick.current < CLICK_COOLDOWN_MS) return;
-    lastClick.current = now;
-
-    pulse.current = 1;
-    // A keyboard or hint-button activation has no pointer coordinates.
-    // Keep the response over the artwork, clear of the project description.
-    const art = e ? null : document.querySelector(".stage")?.getBoundingClientRect();
-    const cx = art ? art.left + art.width / 2 : e?.nativeEvent.clientX;
-    const cy = art ? art.top + art.height / 2 : e?.nativeEvent.clientY;
-    switch (project.id) {
-      case "surfgambit":
-        uniforms.uStart.value = clock.elapsedTime;
-        sfx("click");
-        break;
-      case "vynt":
-        emit("flash");
-        sfx("flash");
-        break;
-      case "roadsos":
-        sfx("ping");
-        break;
-      case "veyra":
-        sfx("ping");
-        toast(`aura of “${state.word}” ✦`, cx, cy);
-        return;
-      default:
-        sfx("click");
-    }
-    toast(rand(MESSAGES[project.id]), cx, cy);
-  };
-
-  useEffect(() => on("activate-planet", () => onClick()), [index]);
+  useEffect(
+    () =>
+      on("activate-planet", () => {
+        if (!active()) return;
+        pulse.current = 1;
+        if (project.id === "surfgambit") uniforms.uStart.value = clock.elapsedTime;
+        sfx(project.id === "vynt" ? "flash" : project.id === "roadsos" || project.id === "veyra" ? "ping" : "click");
+      }),
+    [index, clock, project, uniforms],
+  );
   const shared: Shared = { hover, pulse };
 
   return (
@@ -175,7 +126,6 @@ export function Planet({ index, project, weather }: { index: number; project: Pr
         onPointerOut={() => {
           hovering.current = false;
         }}
-        onClick={onClick}
       >
         <sphereGeometry args={[PLANET_R, 96, 96]} />
         <shaderMaterial

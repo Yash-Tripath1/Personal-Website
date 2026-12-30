@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 export type MotionChoice = "system" | "on" | "off";
 
@@ -42,5 +42,13 @@ export function useMotion() {
     }
   }
 
-  return { choice, choose, still, toggle: () => choose(still ? "on" : "off") };
+  // Avoid repeated WebGL context recreation on an accidental double tap.
+  const lastToggle = useRef(-Infinity);
+  function toggle() {
+    const now = performance.now();
+    if (now - lastToggle.current < 450) return;
+    lastToggle.current = now;
+    choose(still ? "on" : "off");
+  }
+  return { choice, choose, still, toggle };
 }

@@ -1,0 +1,145 @@
+.launch {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+  background: #050813;
+  color: var(--paper);
+  transition:
+    opacity 0.45s ease,
+    visibility 0.45s;
+}
+.launch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% 47%, #090b1a55, #060817bd 60%, #040610ed),
+    url(../art/stars.webp) center / cover;
+}
+.launch[data-leaving="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.orrery {
+  width: min(86vw, 58dvh, 530px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  animation: approachOrbit 2.3s cubic-bezier(0.22, 0.72, 0.26, 1) both;
+}
+.orrery svg {
+  width: 100%;
+  overflow: visible;
+}
+.orrery .revolve {
+  animation: revolve 2.6s cubic-bezier(0.21, 0.52, 0.31, 1) both;
+}
+.eclipse {
+  position: absolute;
+  width: 39%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #2a2733 0%, #0d0f1e 28%, #03040e 72%);
+  box-shadow:
+    inset 1px 2px 4px #ffebc7,
+    inset -1px -2px 3px #698ee8,
+    0 -2px 5px #ffb77d,
+    0 -6px 32px #fa905a99,
+    0 -20px 90px #ff753e65,
+    0 12px 78px #92a9ff6e;
+}
+.eclipse i {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  animation: sunrise 2.15s cubic-bezier(0.22, 0.72, 0.22, 1) both;
+}
+.eclipse i::before,
+.eclipse i::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #fffff8;
+  border-radius: 50%;
+}
+.eclipse i::before {
+  width: 8%;
+  aspect-ratio: 1;
+  box-shadow:
+    0 0 10px 5px #ffeec2,
+    0 0 29px 14px #ffb054,
+    0 0 80px 31px #ff853dbc;
+}
+.eclipse i::after {
+  width: 96%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fff9df, transparent);
+  filter: blur(1px);
+}
+.launch-name {
+  font: 400 clamp(38px, 5.6vh, 64px)/1.1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.launch-name em {
+  color: var(--gold);
+}
+.launch-caption {
+  margin-top: 17px;
+  color: #bebfd3;
+  font-size: 10px;
+  letter-spacing: 0.32em;
+}
+.launch button {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: var(--edge, 4vw);
+  padding: 16px;
+  color: #cbcce1;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+.launch button:hover {
+  color: var(--gold);
+}
+@keyframes approachOrbit {
+  from {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+@keyframes revolve {
+  from {
+    transform: rotate(-240deg);
+  }
+  to {
+    transform: rotate(32deg);
+  }
+}
+@keyframes sunrise {
+  from {
+    transform: rotate(-125deg);
+    opacity: 0;
+  }
+  42% {
+    opacity: 1;
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}

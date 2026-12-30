@@ -221,17 +221,6 @@ header nav a[aria-current]:after {
   border-radius: 2px;
   transform: scaleY(0.76);
 }
-[aria-pressed="true"] .wave i {
-  animation: play 0.72s ease-in-out infinite alternate;
-}
-@keyframes play {
-  from {
-    transform: scaleY(0.32);
-  }
-  to {
-    transform: scaleY(1.14);
-  }
-}
 .tracks,
 dialog {
   border-radius: 22px;
@@ -348,7 +337,7 @@ main[data-travel="false"]:has(.stage[data-ready="true"]) .page[data-model="true"
   opacity: 0;
 }
 main[data-travel="true"] .stage,
-.stage[data-ready="false"] {
+.stage[data-ready="false"][data-fallback="false"] {
   opacity: 0;
   pointer-events: none;
 }
@@ -891,14 +880,6 @@ dialog::backdrop {
     transform: translate(-50%, -40px);
   }
 }
-@keyframes flashOut {
-  from {
-    opacity: 0.56;
-  }
-  to {
-    opacity: 0;
-  }
-}
 @media (max-width: 1100px) {
   .sound .wave + span,
   .pager > .mono {
@@ -1224,6 +1205,7 @@ dialog::backdrop {
   .work .placeholder {
     height: 96%;
   }
+  .intro .hint,
   .work .hint {
     display: flex;
     font-size: 9px;
@@ -1234,6 +1216,7 @@ dialog::backdrop {
     padding: 5px 9px;
     gap: 6px;
   }
+  .intro .hint svg,
   .work .hint svg {
     width: 18px;
   }
@@ -1253,6 +1236,7 @@ dialog::backdrop {
   .connect .slot {
     height: 30cqh;
   }
+  .intro .hint,
   .work .hint {
     display: none;
   }
@@ -1293,6 +1277,7 @@ dialog::backdrop {
   .work .slot {
     height: 96cqh;
   }
+  .intro .hint,
   .work .hint {
     display: none;
   }
@@ -1306,11 +1291,11 @@ dialog::backdrop {
   pointer-events: none;
   z-index: -1;
 }
-.universe[data-still="false"] .intro h1 {
+.universe[data-intro="true"] .intro h1 {
   animation: condense 1.62s both;
 }
-.universe[data-still="false"] .page.intro .copy > p,
-.universe[data-still="false"] .page.intro .actions {
+.universe[data-intro="true"] .page.intro .copy > p,
+.universe[data-intro="true"] .page.intro .actions {
   animation: reveal 0.72s 0.36s both;
 }
 .universe[data-intro="true"] .page.intro .still,
@@ -1367,4 +1352,18 @@ dialog::backdrop {
   .copy p {
     max-width: 23em;
   }
+}
+
+/* During a guided pass, show the name without flashing entire paragraphs. */
+.page[data-pass] .copy > :not(h2):not(.label) {
+  visibility: hidden;
+  pointer-events: none;
+}
+.page[data-pass] .copy {
+  pointer-events: none;
+}
+
+/* Translated neighbours may sit over the active controls even at zero opacity. */
+.universe[data-still="false"] .page[data-active="false"] .copy {
+  pointer-events: none;
 }
