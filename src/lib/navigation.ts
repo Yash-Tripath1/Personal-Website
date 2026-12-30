@@ -46,6 +46,11 @@ export function useNavigation(still: boolean) {
     let active = positioned ? state.current : currentStop(),
       code = 0,
       timer = 0;
+    const passing = new Set<HTMLElement>();
+    function clearPasses() {
+      for (const page of passing) page.removeAttribute("data-pass");
+      passing.clear();
+    }
     let mounted = active,
       movingScene = false;
     function depart() {
@@ -54,6 +59,7 @@ export function useNavigation(still: boolean) {
       setTravelling(true);
     }
     function arrive() {
+      clearPasses();
       mounted = active;
       movingScene = false;
       setModel(active);
@@ -96,6 +102,10 @@ export function useNavigation(still: boolean) {
       e.preventDefault();
       const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? lastHeight : 1;
       const goal = (wheelGoal ?? el.scrollTop) + e.deltaY * unit;
+      if (wheelGoal !== null) {
+        wheelGoal = Math.max(0, Math.min(el.scrollHeight - lastHeight, goal));
+        return;
+      }
       interrupt();
       clearTimeout(timer);
       wheelGoal = Math.max(0, Math.min(el.scrollHeight - lastHeight, goal));
@@ -104,7 +114,7 @@ export function useNavigation(still: boolean) {
       const step = (now: number) => {
         if (wheelGoal === null) return;
         const delta = wheelGoal - position;
-        const k = 1 - Math.exp(-Math.min(40, Math.max(0, now - time)) / 55);
+        const k = 1 - Math.exp(-Math.min(40, Math.max(0, now - time)) / 82);
         time = now;
         const done = Math.abs(delta) < 3;
         position += done ? delta : Math.max(-lastHeight * 0.13, Math.min(lastHeight * 0.13, delta * k));
@@ -121,6 +131,7 @@ export function useNavigation(still: boolean) {
       flight = requestAnimationFrame(step);
     }
     function interrupt() {
+      clearPasses();
       wheelGoal = null;
       cancelAnimationFrame(flight);
       flight = 0;
@@ -171,33 +182,25 @@ export function useNavigation(still: boolean) {
         const diff = state.distance - i;
         const d = Math.abs(diff);
         const incoming = diff < 0;
-        const phase = clamp((d - 0.035) / 0.91);
+        const phase = clamp(d / 0.94);
         const k = phase * phase * (3 - 2 * phase);
-        const scale = incoming ? 1 / (1 + 2.6 * k) : 1 + k * 0.78;
-        const slide = (incoming ? -0.29 : 0.24) * width * k;
-        const lift = (incoming ? -0.7 : 0.24) * h * k;
-        const opacity = String(1 - clamp((d - 0.32) / 0.56));
-        const pose =
-          d < 0.01
-            ? ""
-            : "translate3d(" +
-              slide +
-              "px," +
-              lift +
-              "px,0) rotate(" +
-              (incoming ? -8 : 9) * k +
-              "deg) scale(" +
-              scale +
-              ")";
+        // Cancel most of the vertical scroll so each world glides across a
+        // common horizon. Both directions use the same reversible path.
+        const scale = incoming ? 1 / (1 + 1.45 * k) : 1 + 0.24 * k;
+        const slide = (incoming ? -0.245 : 0.295) * width * k;
+        const lift = diff * 0.72 * h;
+        const fade = clamp((d - 0.14) / 0.68);
+        const opacity = String(1 - fade * fade * (3 - 2 * fade));
+        const pose = d < 0.001 ? "" : "translate3d(" + slide + "px," + lift + "px,0) scale(" + scale + ")";
         slots[i].style.transform = pose;
         slots[i].style.opacity = opacity;
         if (i === mounted) {
           scene.current!.style.transform = pose;
           scene.current!.style.opacity = opacity;
         }
-        copies[i].style.transform =
-          d < 0.01 ? "" : "translate3d(" + -width * 0.06 * k + "px,0,0) scale(" + (1 - k * 0.08) + ")";
-        copies[i].style.opacity = String(1 - clamp((d - 0.2) / 0.51));
+        const textFade = clamp((d - 0.105) / 0.45);
+        copies[i].style.transform = d < 0.001 || d > 0.75 ? "" : "translate3d(0," + diff * h * 0.84 + "px,0)";
+        copies[i].style.opacity = String(1 - textFade * textFade * (3 - 2 * textFade));
         moving.add(i);
       }
     }
@@ -265,7 +268,7 @@ export function useNavigation(still: boolean) {
       project();
     }
     function go(i: number, push = true) {
-      if (!pages[i]) return;
+      if (!pages[i] || (flight && destination === i)) return;
       if (push && location.hash !== "#" + stops[i].id) history.pushState(null, "", "#" + stops[i].id);
       clearTimeout(timer);
       interrupt();
@@ -285,42 +288,37 @@ export function useNavigation(still: boolean) {
         return;
       }
 
-      // Travel through every measured section in either direction. Ease past
-      // each centre without stopping, reserving the slowest approach for landing.
-      const dir = Math.sign(target - from);
-      const route = offsets.filter((y) => dir * (y - from) > 1 && dir * (target - y) >= 0);
-      if (dir < 0) route.reverse();
-      const count = route.length;
-      const step = Math.max(235, 610 / Math.sqrt(count));
-      let leg = 0,
-        elapsed = 0,
+      // Accelerate once, coast through the intermediate planets, then brake
+      // once. Velocity and acceleration are continuous at both joins.
+      const span = target - from;
+      const count = Math.abs(span) / lastHeight;
+      const duration = count < 1 ? 850 * Math.sqrt(count) : 850 + 332 * (count - 1);
+      const ramp = Math.min(0.5, 475 / duration);
+      const integral = (x: number) => x * x * x * (1 - 0.5 * x);
+      const path = (t: number) => {
+        if (t < ramp) return (ramp * integral(t / ramp)) / (1 - ramp);
+        if (t > 1 - ramp) return 1 - (ramp * integral((1 - t) / ramp)) / (1 - ramp);
+        return (t - 0.5 * ramp) / (1 - ramp);
+      };
+      for (let j = Math.min(active, i) + 1; j < Math.max(active, i); j++) {
+        pages[j].dataset.pass = "true";
+        passing.add(pages[j]);
+      }
+      let elapsed = 0,
         last = performance.now();
-      let start = from;
       depart();
       const animate = (now: number) => {
-        // A slow frame should never skip an entire planet.
-        elapsed += Math.max(0, Math.min(48, now - last));
+        elapsed += Math.max(0, Math.min(42, now - last));
         last = now;
-        const end = route[leg];
-        const final = leg === count - 1;
-        const length = Math.min(1.4, Math.abs(end - start) / lastHeight);
-        const duration = (step + (final && count > 1 ? 215 : 0)) * Math.sqrt(length);
-        const t = clamp(elapsed / duration);
-        const exit = leg === 0 ? 0 : 0.42;
-        const entry = final ? 0 : 0.42;
-        const u = t * t * (3 - 2 * t) + t * (1 - t) * (exit * (1 - t) - entry * t);
-        el.scrollTop = start + (end - start) * u;
+        if (elapsed >= duration) return finish();
+        el.scrollTop = from + span * path(elapsed / duration);
         update();
-        if (t === 1) {
-          if (final) return finish();
-          elapsed -= duration;
-          start = end;
-          leg++;
-        }
         flight = requestAnimationFrame(animate);
       };
       flight = requestAnimationFrame(animate);
     }
+    let lastLink: HTMLAnchorElement | null = null,
+      lastTap = -Infinity;
     function click(e: MouseEvent) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.shiftKey || e.ctrlKey) return;
       const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
@@ -328,8 +326,11 @@ export function useNavigation(still: boolean) {
       const i = stops.findIndex((s) => "#" + s.id === a.hash);
       if (i < 0) return;
       e.preventDefault();
+      if (lastLink === a && e.timeStamp - lastTap < 340) return;
+      lastLink = a;
+      lastTap = e.timeStamp;
       const step = Number(a.dataset.step);
-      if (step && destination !== null) go((destination + step + pages.length) % pages.length);
+      if (step && destination !== null && flight) return;
       else go(i);
       if (e.detail === 0) pages[i].focus({ preventScroll: true });
     }
@@ -397,6 +398,7 @@ export function useNavigation(still: boolean) {
         slots[i].style.transform = copies[i].style.transform = "";
         slots[i].style.opacity = copies[i].style.opacity = "";
       }
+      clearPasses();
       if (movingScene) history.replaceState(null, "", "#" + stops[active].id);
       cancelAnimationFrame(flight);
       resize.disconnect();

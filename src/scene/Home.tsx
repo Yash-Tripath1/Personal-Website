@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ABOUT, state } from "../lib/state";
 import { PLANET_R } from "../lib/layout";
-import { on, toast, emit } from "../lib/bus";
+import { on, emit } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { atmoFragment, atmoVertex, planetFragment, planetVertex } from "./shaders";
 
@@ -179,15 +179,13 @@ export function HomePlanet({weather}:{weather:THREE.Texture}) {
     });
   });
 
-  const roar = (e?: { stopPropagation: () => void; nativeEvent: MouseEvent }) => {
-    if ((e && state.dragged) || Math.abs(state.current - ABOUT) > 0.6) return;
-    e?.stopPropagation();
+  const roar = () => {
+    if (state.current !== ABOUT) return;
     const now = performance.now();
     if (now - lastRoar.current < ROAR_COOLDOWN_MS) return;
     lastRoar.current = now;
     jump.current = 1;
     sfx("roar");
-    toast("RAWR 🦖", e?.nativeEvent.clientX, e?.nativeEvent.clientY);
     emit("meteor");
   };
 
@@ -216,8 +214,6 @@ export function HomePlanet({weather}:{weather:THREE.Texture}) {
           <group
             position={[0, PLANET_R - 0.02, 0]}
             scale={0.55}
-
-            onClick={roar}
           >
             <Dino jump={jump} />
             <mesh position={[0.3, 0.9, 0]}>

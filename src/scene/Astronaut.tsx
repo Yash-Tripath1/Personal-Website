@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { on, toast } from "../lib/bus";
+import { on } from "../lib/bus";
 import { sfx } from "../lib/audio";
 import { state } from "../lib/state";
 
@@ -279,10 +279,9 @@ export function ContactAstronaut() {
   const start = useRef(-10);
   function wave() {
     const now = performance.now() / 1000;
-    if (now - start.current < 1.2) return;
+    if (now - start.current < 3) return;
     start.current = now;
     sfx("wave");
-    toast("Hello from orbit!");
   }
   useEffect(() => on("astro-wave", wave), []);
   useEffect(
@@ -321,14 +320,7 @@ export function ContactAstronaut() {
     <>
       <directionalLight color="#87b8ff" position={[3, 2, -4]} intensity={4.6} />
       <directionalLight color="#ffe4bc" position={[-4, 3, 0]} intensity={1.06} />
-      <group
-        ref={root}
-        scale={1.04}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (!state.dragged) wave();
-        }}
-      >
+      <group ref={root} scale={1.04}>
         <primitive object={body} />
       </group>
     </>

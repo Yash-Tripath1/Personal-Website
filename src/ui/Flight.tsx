@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { spectrum } from "../lib/audio";
 import { state } from "../lib/state";
 
 const smooth = (n: number) => {
@@ -50,6 +51,8 @@ export function Flight() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const title = document.querySelector<HTMLElement>(".intro h1")!;
+    const bars = document.querySelectorAll<HTMLElement>(".wave i");
+    let playing = false;
     const mobile = state.isTouch;
     const stars = Array.from({ length: mobile ? 180 : 360 }, () => ({
       x: Math.random() - 0.5,
@@ -87,10 +90,17 @@ export function Flight() {
       const t = (now - start) / 1000,
         dt = Math.min(0.1, (now - previous) / 1000);
       previous = now;
-      pace = Math.max(-4, Math.min(4, (state.distance - last) * 14 + pace * Math.exp(-dt * 8)));
+      const bands = spectrum();
+      if (bands || playing) {
+        bars.forEach((bar, i) => (bar.style.transform = bands ? "scaleY(" + (0.25 + bands[i] * 1.55) + ")" : ""));
+        playing = !!bands;
+      }
+      const energy = bands ? 0.68 * bands[0] + 0.32 * bands[2] : 0;
+      const velocity = (state.distance - last) / Math.max(0.008, dt);
+      pace += (Math.max(-3, Math.min(3, velocity)) - pace) * (1 - Math.exp(-dt * 7));
       last = state.distance;
       const launch = 1 - smooth(t / 1.9);
-      const progress = 0.72 * last + 0.028 * t - launch * 0.86;
+      const progress = 0.31 * last + 0.023 * t - launch * 0.56;
       const speed = Math.abs(pace) + launch * 1.5;
       const g = ctx!;
       g.clearRect(0, 0, w, h);
@@ -103,10 +113,10 @@ export function Flight() {
         const x = (star.x * w) / z,
           y = (star.y * h) / z;
         if (x + cx < 0 || x + cx > w || y + cy < 0 || y + cy > h) continue;
-        const r = star.size * (1.36 - 0.62 * z);
-        g.globalAlpha = Math.min(0.85, 0.55 * (1.14 - z) + 0.19 * speed);
+        const r = star.size * (1.36 - 0.62 * z) * (1 + energy * 0.62);
+        g.globalAlpha = Math.min(0.85, 0.55 * (1.14 - z) + 0.12 * speed + energy * 0.3);
         if (speed > 0.08) {
-          const stretch = Math.min(0.16, (0.017 * speed) / z) * (pace < 0 ? -1 : 1);
+          const stretch = Math.min(0.1, (0.012 * speed) / z) * (pace < 0 ? -1 : 1);
           g.lineWidth = r;
           g.beginPath();
           g.moveTo(cx + x, cy + y);
@@ -145,6 +155,7 @@ export function Flight() {
     frame = requestAnimationFrame(draw);
     return () => {
       alive = false;
+      bars.forEach((bar) => (bar.style.transform = ""));
       window.removeEventListener("resize", size);
       window.removeEventListener("pointermove", move);
       cancelAnimationFrame(frame);

@@ -70,7 +70,7 @@ export function Header({
           <button type="button" aria-label="Sound" aria-pressed={soundOn} onClick={onToggle}>
             <span className="wave">
               {[6, 14, 20, 10, 16, 7].map((h, i) => (
-                <i key={i} style={{ height: h, animationDelay: i * -0.17 + "s" }} />
+                <i key={i} style={{ height: soundOn ? 17 : h }} />
               ))}
             </span>
             <span>Sound {soundOn ? "on" : "off"}</span>

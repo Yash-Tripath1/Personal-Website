@@ -1,3 +1,6 @@
+import { Reaction } from "../ui/Reaction";
+import "../ui/reaction.css";
+import { sfx } from "../lib/audio";
 import { memo, Component, Suspense, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -95,23 +98,50 @@ function Scene({ index, travelling }: { index: number; travelling: boolean }) {
     return () => document.removeEventListener("visibilitychange", change);
   }, []);
   const live = enabled && !failed;
+  const [reaction, setReaction] = useState<number | null>(null);
+  const locked = useRef(false);
+  const turns = useRef(0);
+  const timer = useRef(0);
+  useEffect(() => {
+    locked.current = false;
+    setReaction(null);
+    return () => clearTimeout(timer.current);
+  }, [index, travelling]);
+  function activate() {
+    if (locked.current || travelling || state.current !== index || (live && !ready)) return;
+    locked.current = true;
+    setReaction(turns.current++);
+    const event =
+      index === 0 ? "meteor" : index === ABOUT ? "roar" : index === CONTACT ? "astro-wave" : "activate-planet";
+    emit(event);
+    if (index === 0) sfx("ping");
+    timer.current = window.setTimeout(
+      () => {
+        locked.current = false;
+        setReaction(null);
+      },
+      index === 0 ? 3600 : index >= ABOUT ? 3000 : 2600,
+    );
+  }
 
   const verb = state.isTouch ? "Tap" : "Click";
   const hint =
     index === 0
-      ? "Drag to rotate"
+      ? live
+        ? "Drag to rotate · " + verb + " for meteors"
+        : verb + " for a comet"
       : index === ABOUT
-        ? verb + " the dinosaur"
+        ? verb + (live ? " the dinosaur" : " for stardust")
         : index === CONTACT
-          ? verb + " to wave"
+          ? verb + (live ? " to wave" : " for stardust")
           : verb + " to " + PROJECTS[index - 1].hint;
   return (
-    <div className="stage" data-ready={live && ready}>
+    <div className="stage" data-ready={live && ready} data-fallback={!live}>
       <div
         aria-hidden="true"
         className={"art " + (live ? "interactive" : "")}
         onPointerDownCapture={(e) => {
-          if (!live || !e.isPrimary) return;
+          if (!e.isPrimary) return;
           start.current = { x: e.clientX, y: e.clientY, time: e.timeStamp, id: e.pointerId };
           state.velocity = 0;
           state.dragged = false;
@@ -124,6 +154,7 @@ function Scene({ index, travelling }: { index: number; travelling: boolean }) {
           if (!state.dragged && Math.abs(dx) < 5) return;
           if (!state.dragged && e.pointerType === "touch" && Math.abs(dy) > Math.abs(dx)) return;
           state.dragged = true;
+          if (!live) return;
           state.spin += dx * 0.011;
           if (e.pointerType !== "touch") state.tilt = Math.max(-0.16, Math.min(0.22, state.tilt + dy * 0.004));
           state.velocity = Math.max(-4, Math.min(4, (dx * 7) / Math.max(8, e.timeStamp - a.time)));
@@ -138,10 +169,16 @@ function Scene({ index, travelling }: { index: number; travelling: boolean }) {
         onPointerUp={() => {
           start.current = null;
         }}
-        onClick={() => {
-          if (live && !state.dragged && !index) emit("meteor");
+        onClick={(e) => {
+          if (state.dragged) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          const unit = Math.min(r.width / 9.35, r.height / 7.4);
+          const dx = (e.clientX - r.left - r.width / 2) / unit;
+          const dy = (e.clientY - r.top - r.height / 2) / unit;
+          if (Math.hypot(dx, dy) < (index === 0 ? 4.3 : index >= ABOUT ? 3.6 : 2.85)) activate();
         }}
       >
+        {reaction !== null && <Reaction index={index} turn={reaction} />}
         {live && (
           <CanvasBoundary fail={() => fail(true)}>
             <Canvas
@@ -166,17 +203,14 @@ function Scene({ index, travelling }: { index: number; travelling: boolean }) {
           </CanvasBoundary>
         )}
       </div>
-      {live && ready && (
+      {(!live || ready) && (
         <button
           type="button"
           className="hint mono"
           style={{ "--accent": PROJECTS[index - 1]?.accent ?? "#ffcca4" } as React.CSSProperties}
-          aria-label={index === 0 ? "Drag to rotate or activate for a meteor shower" : hint}
-          onClick={() => {
-            emit(
-              index === 0 ? "meteor" : index === ABOUT ? "roar" : index === CONTACT ? "astro-wave" : "activate-planet",
-            );
-          }}
+          aria-label={hint}
+          aria-disabled={reaction !== null}
+          onClick={activate}
         >
           <svg viewBox="0 0 28 20" width="26" fill="none" stroke="currentColor" aria-hidden="true">
             <path d="M8 6C-5 9 3 15 14 15s19-6 6-9M17 12l-3 3 3 3" />

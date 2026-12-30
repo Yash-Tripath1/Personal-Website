@@ -1,0 +1,128 @@
+.reaction {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  animation: reaction 2.6s ease both;
+}
+.reaction text {
+  text-anchor: middle;
+  font-family: var(--font-display);
+  stroke: none;
+  fill: #fff7ed;
+}
+.reaction .attribution {
+  font: 25px var(--font-mono);
+  fill: currentColor;
+  letter-spacing: 0.06em;
+}
+.reaction .sweep {
+  stroke-dasharray: 2050;
+  animation: trace 1.65s ease-in-out both;
+}
+.reaction .spark {
+  filter: drop-shadow(0 0 12px currentColor);
+}
+.reaction .mandala {
+  animation: unfold 2.65s cubic-bezier(0.21, 0.77, 0.33, 1) both;
+}
+.reaction .petal {
+  animation: flower 0.92s ease-out both;
+}
+.reaction .instant,
+.reaction .inscription,
+.reaction .blueprint {
+  animation: print 0.78s cubic-bezier(0.19, 1, 0.3, 1) both;
+}
+.reaction .shutter {
+  animation: shutter 0.41s both;
+}
+.reaction .echo {
+  animation: signal 1.62s ease-out both;
+}
+.reaction .sparkle {
+  animation: sparkle 1.55s ease both;
+}
+@keyframes sparkle {
+  0% {
+    opacity: 0;
+    transform: translateY(140px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-55px);
+  }
+}
+@keyframes signal {
+  from {
+    transform: scale(0.1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 2050;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes flower {
+  from {
+    transform: scaleY(0.1);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes unfold {
+  from {
+    transform: scale(0.4) rotate(-60deg);
+  }
+  to {
+    transform: scale(1) rotate(22deg);
+  }
+}
+@keyframes print {
+  from {
+    transform: translateY(165px) scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes shutter {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.92;
+  }
+}
+@keyframes reaction {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  77% {
+    opacity: 1;
+  }
+}
+.hint[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: default;
+}

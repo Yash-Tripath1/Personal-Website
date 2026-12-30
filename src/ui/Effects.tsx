@@ -41,16 +41,3 @@ export function Toasts() {
     </div>
   );
 }
-
-export function Flash() {
-  const [key, setKey] = useState(0);
-  useEffect(() => on("flash", () => setKey((k) => k + 1)), []);
-  if (!key) return null;
-  return (
-    <div
-      key={key}
-      className="pointer-events-none fixed inset-0 z-[70] bg-white"
-      style={{ animation: "flashOut 0.7s ease-out forwards" }}
-    />
-  );
-}

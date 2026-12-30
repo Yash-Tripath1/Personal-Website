@@ -16,6 +16,23 @@ let master: GainNode | null = null;
 let reverb: ConvolverNode | null = null;
 let wet: GainNode | null = null;
 let bus: GainNode | null = null;
+let analyser: AnalyserNode | null = null;
+const bins = new Uint8Array(512);
+const edges = [0, 3, 6, 11, 22, 47, 112];
+const bands = new Float32Array(edges.length-1);
+
+// Tap the soundtrack before the UI effects mix. The display follows the
+// actual audio envelope, including quiet passages and track crossfades.
+export function spectrum() {
+  if (!analyser || muted || ctx?.state !== "running") return null;
+  analyser.getByteFrequencyData(bins);
+  for(let i=0;i<bands.length;i++) {
+    let peak=0;
+    for(let j=edges[i];j<edges[i+1];j++) peak=Math.max(peak,bins[j]);
+    bands[i] = (peak/255)**2;
+  }
+  return bands;
+}
 let noiseBuf: AudioBuffer | null = null;
 let muted = true;
 let current: TrackId = "drift";
@@ -41,6 +58,10 @@ function ensure() {
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = bins.length*2;
+  analyser.smoothingTimeConstant = .68;
+  analyser.maxDecibels = -14;
   master = ctx.createGain();
   master.gain.value = 0;
   master.connect(ctx.destination);
@@ -244,6 +265,7 @@ const DEFS: Record<TrackId, Def> = {
 function tick() {
   if (!ctx || !bus || muted) return;
   const d = DEFS[current];
+  if (nextT < ctx.currentTime - .3) nextT = ctx.currentTime + .02;
   while (nextT < ctx.currentTime + 0.3) {
     d.step(stepN, nextT);
     stepN++;
@@ -266,6 +288,7 @@ function launch() {
   b.gain.setValueAtTime(0, now);
   b.gain.linearRampToValueAtTime(1, now + 1.6);
   b.connect(master);
+  if (analyser) b.connect(analyser);
   const send = ctx.createGain();
   send.gain.value = DEFS[current].send;
   b.connect(send);
@@ -299,6 +322,7 @@ export function stopMusic() {
 }
 
 export function setTrack(id: TrackId) {
+  if (current === id) return;
   current = id;
   if (!muted && ctx) launch();
 }
