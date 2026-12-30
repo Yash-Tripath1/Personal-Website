@@ -15,12 +15,20 @@ function Model({ index, ready }: { index: number; ready: () => void }) {
   weather.wrapS = THREE.RepeatWrapping;
   const { width, height } = useThree((s) => s.viewport);
   const scale = index === 0 ? Math.min(width / 3.78, height / 2.52) : Math.min(width / 9.35, height / 7.4);
-  useEffect(ready, [ready]);
+  useEffect(() => {
+    // Show the matching still until the new world has actually drawn.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(ready);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
   useFrame(({ clock, pointer }, dt) => {
     const k = Math.min(0.06, dt);
     state.spin += state.velocity * k;
     state.velocity *= Math.exp(-k * 3.8);
     state.tilt *= Math.exp(-k * 2.7);
+    const pass = state.approach;
+    group.current.rotation.set(-pass * 0.24, pass * 0.62, pass * 0.09);
     const p = group.current.position;
     const damp = 1 - Math.exp(-k * 3.2);
     p.x += ((state.isTouch ? 0 : pointer.x) * width * 0.012 - p.x) * damp;
@@ -68,10 +76,11 @@ export default function Scene({ index }: { index: number }) {
     });
     return () => cancelAnimationFrame(id);
   }, []);
-  const [ready, setReady] = useState(false);
+  const [rendered, setRendered] = useState(-1);
+  const ready = rendered === index;
   const [hidden, setHidden] = useState(document.hidden);
   const start = useRef<{ x: number; y: number; time: number; id: number } | null>(null);
-  const loaded = useCallback(() => setReady(true), []);
+  const loaded = useCallback(() => setRendered(index), [index]);
   useEffect(() => {
     const change = () => setHidden(document.hidden);
     document.addEventListener("visibilitychange", change);
@@ -128,7 +137,7 @@ export default function Scene({ index }: { index: number }) {
         {live && (
           <CanvasBoundary fail={() => fail(true)}>
             <Canvas
-              resize={{ scroll: false, debounce: 0 }}
+              resize={{ scroll: false, debounce: 0, offsetSize: true }}
               flat
               orthographic
               camera={{ zoom: 100, position: [0, 0, 12], near: 0.01, far: 80 }}

@@ -23,6 +23,8 @@ export function scrollToStop(index: number) {
 
 export const state = {
   current: currentStop(),
+  distance: currentStop(),
+  approach: 0,
   lastArrival: currentStop(),
   word: "anadi",
   isTouch: matchMedia("(pointer: coarse)").matches,

@@ -1,6 +1,6 @@
 # Anadi Tripathi · Portfolio
 
-Explore eight projects, two research studies, a little dinosaur, and a terminal. The site runs in a single HTML file, including the typefaces, artwork, and existing Web Audio soundtrack.
+Explore eight projects, two research studies, a little dinosaur, a waving astronaut, and a terminal. The site runs in a single HTML file, including the typefaces, artwork, and existing Web Audio soundtrack.
 
 ## Local development
 
@@ -17,7 +17,7 @@ Run `npm run build` to type-check the app and create `dist/index.html`. Open tha
 
 - Scroll vertically with a mouse, trackpad, or touch. Drag horizontally to rotate a planet.
 - Use the index, the planet strip, arrow keys, or Home and End to jump. Each destination has its own URL fragment, such as `#matching`.
-- Open the index to pause motion. Reduced motion and browsers without WebGL 2 use stills from the same scenes.
+- The intro assembles the name from particles. Scroll to fly between planets, then try the astronaut’s wave at Contact. Open the index to pause motion. Reduced motion and browsers without WebGL 2 use stills from the same scenes.
 - Sound starts off. Choose a track from the menu beside the waveform.
 - At Contact, try `help`, `projects`, `astro`, or `fly klar`.
 

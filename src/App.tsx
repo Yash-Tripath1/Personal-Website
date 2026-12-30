@@ -1,3 +1,4 @@
+import { Flight } from "./ui/Flight";
 import { useCallback, useState, useEffect, type CSSProperties } from "react";
 import { CONTACT, PROJECTS, stops } from "./lib/state";
 import { useNavigation } from "./lib/navigation";
@@ -95,6 +96,7 @@ export default function App() {
           />
         ))}
       </div>
+      {!still && <Flight />}
       <Header index={index} soundOn={soundOn} track={track} onToggle={toggleSound} onTrack={selectTrack} />
       <main ref={viewport} aria-label="Portfolio" tabIndex={-1}>
         {stops.map((stop, i) => (
@@ -122,7 +124,7 @@ export default function App() {
       <div className="sr-only" role="status">
         {stops[index].name}
       </div>
-      <Toasts />
+      <Toasts key={index} />
       {!still && <Flash />}
     </div>
   );

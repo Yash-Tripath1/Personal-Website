@@ -118,20 +118,37 @@ export function Saturn({ weather }: { weather: THREE.Texture }) {
     }),
     [uniforms],
   );
+  const moons = useRef<THREE.Group>(null!);
   const inv = useMemo(() => new THREE.Quaternion(), []);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     body.current.rotation.set(
-      0.235 + state.tilt + 0.014 * Math.sin(t * 0.23),
+      0.235 + state.tilt + 0.049 * Math.sin(t * 0.49),
       0,
-      0.39 + 0.018 * Math.sin(0.16 * t),
+      0.39 + 0.038 * Math.sin(0.41 * t),
       "ZYX",
     );
     uniforms.eye.value.set(0, 0, 1).applyQuaternion(inv.copy(body.current.quaternion).invert());
-    uniforms.phase.value += Math.min(0.06, dt) * 0.003;
+    uniforms.phase.value += Math.min(0.06, dt) * 0.012;
     uniforms.drag.value = state.spin / (Math.PI * 2);
     uniforms.phase.value %= 1;
-    rock.phase.value = 0.25 + t * 0.008;
+    rock.phase.value = 0.25 + t * 0.022;
+    const orbit = t * 0.117;
+    moons.current.children[0].position.set(
+      -1.18 * Math.cos(orbit) + 0.07,
+      0.79 - 0.27 * Math.sin(orbit),
+      1.24 * Math.sin(orbit),
+    );
+    moons.current.children[1].position.set(
+      1.27 * Math.cos(orbit * 0.78),
+      -0.67 - 0.19 * Math.sin(orbit * 0.78),
+      -1.28 * Math.sin(orbit * 0.78),
+    );
+    moons.current.children[2].position.set(
+      1.49 * Math.cos(orbit * 1.13),
+      -0.49 + 0.32 * Math.sin(orbit * 1.13),
+      1.54 * Math.sin(orbit * 1.13),
+    );
   });
   return (
     <>
@@ -162,16 +179,18 @@ export function Saturn({ weather }: { weather: THREE.Texture }) {
           />
         </mesh>
       </group>
-      {[
-        [-1.12, 0.86, 0.108],
-        [1.18, -0.62, 0.157],
-        [1.46, -0.48, 0.037],
-      ].map(([x, y, r]) => (
-        <mesh key={x} position={[x, y, 0.32]}>
-          <sphereGeometry args={[r, 48, 32]} />
-          <shaderMaterial vertexShader={planetVertex} fragmentShader={surface} uniforms={rock} />
-        </mesh>
-      ))}
+      <group ref={moons}>
+        {[
+          [-1.12, 0.86, 0.108],
+          [1.18, -0.62, 0.157],
+          [1.46, -0.48, 0.037],
+        ].map(([x, y, r]) => (
+          <mesh key={x} position={[x, y, 0.32]}>
+            <sphereGeometry args={[r, 48, 32]} />
+            <shaderMaterial vertexShader={planetVertex} fragmentShader={surface} uniforms={rock} />
+          </mesh>
+        ))}
+      </group>
     </>
   );
 }
